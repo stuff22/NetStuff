@@ -1,0 +1,47 @@
+<infra:ToolPage x:Class="NetStuff.Pages.ExifPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                xmlns:infra="clr-namespace:NetStuff.Infrastructure"
+                AllowDrop="True" DragOver="Page_DragOver" Drop="Page_Drop">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Exif-Checker" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Zeigt, was ein Foto verrät: Aufnahmeort (GPS), Kamera und Seriennummern, Namen, Aufnahmezeit und Bearbeitung (EXIF, XMP, IPTC). Auf Wunsch eine Kopie ohne Metadaten speichern." Style="{StaticResource PageSubtitle}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <WrapPanel>
+                        <ui:Button Content="Datei öffnen" Style="{StaticResource PrimaryButton}" Click="File_Click" Margin="0,0,16,6" />
+                        <TextBlock Text="oder Bild hierher ziehen" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,0,6" />
+                    </WrapPanel>
+                    <DockPanel Margin="0,4,0,0">
+                        <ui:Button x:Name="CheckButton" DockPanel.Dock="Right" Content="Laden" Click="Url_Click" Margin="8,0,0,0" Height="34" />
+                        <ui:TextBox x:Name="UrlBox" PlaceholderText="oder Bildadresse, z. B. https://example.com/foto.jpg" KeyDown="UrlBox_KeyDown" />
+                    </DockPanel>
+                    <TextBlock x:Name="StatusText" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Grid x:Name="PreviewRow" Visibility="Collapsed" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="PreviewCard" Style="{StaticResource Card}" Margin="0,0,10,0" Padding="6">
+                    <Image x:Name="Preview" MaxHeight="220" MaxWidth="300" Stretch="Uniform" />
+                </Border>
+                <StackPanel Grid.Column="1">
+                    <TextBlock x:Name="SummaryText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <WrapPanel>
+                        <ui:Button x:Name="StripButton" Content="Kopie ohne Metadaten speichern" Click="Strip_Click" Margin="0,0,8,6" Height="34" />
+                        <ui:Button x:Name="MapButton" Content="In OpenStreetMap öffnen" Click="Map_Click" Margin="0,0,8,6" Height="34" />
+                        <ui:Button Content="Kopieren" Click="Copy_Click" Margin="0,0,8,6" Height="34" />
+                    </WrapPanel>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ResultsPanel" />
+        </ScrollViewer>
+    </DockPanel>
+</infra:ToolPage>
