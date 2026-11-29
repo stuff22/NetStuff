@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Enumeration;
@@ -10,10 +12,12 @@ using NetStuff.Infrastructure;
 namespace NetStuff.Services;
 
 /// <summary>Ein Ordner oder eine Datei im Scan-Ergebnis. Ordnerwerte (Größe, Anzahl, Datum) sind über alle Unterordner summiert.</summary>
-public sealed class DiskNode
+public sealed class DiskNode : INotifyPropertyChanged
 {
     private readonly string _rootPath;
-    private IReadOnlyList<DiskNode> _subFolders, _items;
+    private ObservableCollection<DiskNode> _subFolders, _items;
+
+    public event PropertyChangedEventHandler PropertyChanged;
 
     internal DiskNode(string name, DiskNode parent, bool isDir, string rootPath = null)
     {
@@ -63,11 +67,54 @@ public sealed class DiskNode
 
     /// <summary>Unterordner, größte zuerst (für die Baumansicht, höchstens 500).</summary>
     public IReadOnlyList<DiskNode> SubFolders => _subFolders ??=
-        Children == null ? Array.Empty<DiskNode>() : Children.Where(c => c.IsDir).OrderByDescending(c => c.Size).Take(500).ToList();
+        new(Children == null ? Enumerable.Empty<DiskNode>() : Children.Where(c => c.IsDir).OrderByDescending(c => c.Size).Take(500));
 
     /// <summary>Inhalt (Ordner und Dateien), größte zuerst.</summary>
     public IReadOnlyList<DiskNode> Items => _items ??=
-        Children == null ? Array.Empty<DiskNode>() : Children.OrderByDescending(c => c.Size).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        new(Children == null ? Enumerable.Empty<DiskNode>() : Children.OrderByDescending(c => c.Size).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase));
+
+    /// <summary>Wurde gelöscht und aus dem Baum entfernt.</summary>
+    public bool Removed { get; private set; }
+
+    /// <summary>true, wenn dieser Eintrag oder ein übergeordneter Ordner gelöscht wurde.</summary>
+    public bool IsRemoved
+    {
+        get
+        {
+            for (var n = this; n != null; n = n.Parent) if (n.Removed) return true;
+            return false;
+        }
+    }
+
+    /// <summary>Nach dem Löschen aus dem Baum nehmen und die Summen aller übergeordneten Ordner korrigieren (UI-Thread).</summary>
+    internal void Detach()
+    {
+        var p = Parent;
+        if (p?.Children == null || Removed || !p.Children.Remove(this)) return;
+        Removed = true;
+        long size = Size, files = IsDir ? Files : 1, dirs = IsDir ? Dirs + 1 : 0, cloud = IsDir ? CloudBytes : CloudOnly ? Size : 0;
+        int errors = IsDir ? ErrorCount : 0;
+        p._items?.Remove(this);
+        p._subFolders?.Remove(this);
+        for (var a = p; a != null; a = a.Parent)
+        {
+            a.Size -= size;
+            a.Files -= files;
+            a.Dirs -= dirs;
+            a.CloudBytes -= cloud;
+            a.ErrorCount -= errors;
+            a.Raise(nameof(Size), nameof(SizeText), nameof(TreeText), nameof(FilesText), nameof(DirsText), nameof(Percent), nameof(PercentText));
+            // Anteile der Geschwister ändern sich mit der Größe des Ordners
+            if (a.Children != null) foreach (var c in a.Children) c.Raise(nameof(Percent), nameof(PercentText));
+        }
+    }
+
+    private void Raise(params string[] names)
+    {
+        var h = PropertyChanged;
+        if (h == null) return;
+        foreach (var n in names) h(this, new PropertyChangedEventArgs(n));
+    }
 
     public IEnumerable<DiskNode> AllFiles()
     {

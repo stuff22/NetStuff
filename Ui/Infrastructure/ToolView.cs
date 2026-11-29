@@ -1,4 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using NetStuff.Infrastructure;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
@@ -100,5 +104,52 @@ public class ToolView : UserControl
         if (storage == null || !storage.CanPickFolder) return null;
         var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
+    /// <summary>
+    /// Modale Rückfrage (Desktop). <paramref name="cancelText"/> = null → nur ein Knopf (Hinweis).
+    /// <paramref name="danger"/>: roter Warnhinweis und roter Bestätigungsknopf. Standard ist immer „Abbrechen“ (Esc/Enter).
+    /// </summary>
+    protected async Task<bool> ConfirmAsync(string title, string message, string yesText, bool danger = false, string cancelText = "Abbrechen")
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return false;
+        bool result = false;
+        var dlg = new Window
+        {
+            Title = title,
+            Width = 620,
+            SizeToContent = SizeToContent.Height,
+            MaxHeight = 640,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        var yes = new Button { Content = yesText, MinWidth = 110, HorizontalContentAlignment = HorizontalAlignment.Center };
+        if (danger) { yes.Background = new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x1C)); yes.Foreground = Brushes.White; }
+        else yes.Classes.Add("accent");
+        yes.Click += (_, _) => { result = true; dlg.Close(); };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        if (cancelText != null)
+        {
+            var no = new Button { Content = L.T(cancelText), MinWidth = 110, IsDefault = true, IsCancel = true, HorizontalContentAlignment = HorizontalAlignment.Center };
+            no.Click += (_, _) => dlg.Close();
+            buttons.Children.Add(no);
+        }
+        else yes.IsDefault = yes.IsCancel = true;
+        buttons.Children.Add(yes);
+
+        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 14 };
+        var header = new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+        if (danger) header.Foreground = new SolidColorBrush(Color.FromRgb(0xD1, 0x34, 0x38));
+        panel.Children.Add(header);
+        panel.Children.Add(new ScrollViewer
+        {
+            MaxHeight = 460,
+            Content = new SelectableTextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+        });
+        panel.Children.Add(buttons);
+        dlg.Content = panel;
+        await dlg.ShowDialog(owner);
+        return result;
     }
 }

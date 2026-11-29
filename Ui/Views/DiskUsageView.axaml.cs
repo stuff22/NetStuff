@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using NetStuff.Infrastructure;
 using NetStuff.Services;
 using NetStuff.Ui.Infrastructure;
@@ -19,6 +20,7 @@ public partial class DiskUsageView : ToolView
     private DiskAnalyzer _scanner;
     private DiskNode _root, _current;
     private DiskReport _report;
+    private List<DuplicateGroup> _dups;
     private string _text = "";
     private bool _locationsLoaded;
 
@@ -35,7 +37,10 @@ public partial class DiskUsageView : ToolView
 
         RevealCurrentButton.Content = L.T(RevealText);
         foreach (var g in Grids)
+        {
             if (g.ContextMenu?.Items.Count > 0 && g.ContextMenu.Items[0] is MenuItem m) m.Header = L.T(RevealText);
+            g.AddHandler(PointerPressedEvent, Grid_RightPressed, RoutingStrategies.Tunnel);
+        }
         if (OperatingSystem.IsWindows()) TargetBox.PlaceholderText = @"C:\  ·  D:\Daten  ·  \\server\freigabe";
         NetworkHint.Text = L.T(OperatingSystem.IsWindows()
             ? "Netzwerkfreigaben: UNC-Pfad wie \\\\server\\freigabe eingeben oder ein verbundenes Netzlaufwerk wählen. Über das Netzwerk dauert der Scan länger – Unterordner werden parallel gelesen."
@@ -44,6 +49,14 @@ public partial class DiskUsageView : ToolView
                 : "Netzwerkfreigaben zuerst im Finder verbinden (⌘K, z. B. smb://nas/freigabe) – sie erscheinen dann unter /Volumes in der Schnellauswahl. Über das Netzwerk dauert der Scan länger – Unterordner werden parallel gelesen.");
         if (UiOptions.DataDir != null) TargetBox.Text = Platform.DataDir;   // Testmodus
         Loaded += (_, _) => LoadLocations();
+    }
+
+    /// <summary>Rechtsklick markiert die Zeile unter dem Mauszeiger (sonst würde das Menü auf die alte Auswahl wirken).</summary>
+    private static void Grid_RightPressed(object sender, PointerPressedEventArgs e)
+    {
+        if (sender is not DataGrid g || !e.GetCurrentPoint(g).Properties.IsRightButtonPressed) return;
+        var row = (e.Source as Visual)?.FindAncestorOfType<DataGridRow>(true);
+        if (row?.DataContext is { } item && g.SelectedItems?.Contains(item) != true) g.SelectedItem = item;
     }
 
     private DataGrid[] Grids => new[] { ContentGrid, LargestGrid, OldGrid, DupGrid };
@@ -138,6 +151,7 @@ public partial class DiskUsageView : ToolView
         StartButton.IsEnabled = !busy;
         StopButton.IsEnabled = busy;
         DupButton.IsEnabled = !busy && _root != null;
+        DupDeleteButton.IsEnabled = !busy && _dups is { Count: > 0 };
         CopyButton.IsEnabled = CsvButton.IsEnabled = !busy && _root != null;
         Tabs.IsEnabled = !busy && _root != null;
         Progress.IsIndeterminate = busy;
@@ -174,8 +188,10 @@ public partial class DiskUsageView : ToolView
         LargestGrid.ItemsSource = _report.LargestFiles;
         TypesGrid.ItemsSource = _report.Types;
         ShowOld(old);
+        _dups = null;
         DupGrid.ItemsSource = null;
         DupStatus.Text = "";
+        DupDeleteButton.IsEnabled = false;
         Tabs.SelectedIndex = 0;
     }
 
@@ -289,12 +305,9 @@ public partial class DiskUsageView : ToolView
         try
         {
             var groups = await DiskAnalyzer.FindDuplicatesAsync(_root, min, progress, _cts.Token);
-            DupGrid.ItemsSource = groups;
-            DupStatus.Text = groups.Count == 0
-                ? L.T("Keine Duplikate gefunden.")
-                : L.F("{0:N0} Gruppen · {1} verschwendet", groups.Count, DiskAnalyzer.FormatSize(groups.Sum(g => g.Wasted)));
-            if (groups.Count > 0)
-                _text += new CheckSection("Duplikate", groups.Take(30).Select(g => new CheckItem(g.Name, $"{g.CountText} × {g.SizeText} → {g.WastedText}\n{g.PathsText}"))).ToText();
+            _dups = groups;
+            ShowDups();
+            _text += DupText();
         }
         catch (OperationCanceledException) { DupStatus.Text = L.T("Abgebrochen"); }
         catch (Exception ex) { DupStatus.Text = L.T("Fehler: ") + NetUtil.ErrorText(ex); }
@@ -302,9 +315,130 @@ public partial class DiskUsageView : ToolView
         {
             _cts = null;
             StartButton.IsEnabled = DupButton.IsEnabled = true;
+            DupDeleteButton.IsEnabled = _dups is { Count: > 0 };
             StopButton.IsEnabled = false;
             Progress.Value = 0;
         }
+    }
+
+    private void ShowDups()
+    {
+        DupGrid.ItemsSource = null;
+        DupGrid.ItemsSource = _dups;
+        DupDeleteButton.IsEnabled = _dups is { Count: > 0 };
+        DupStatus.Text = _dups == null ? "" : _dups.Count == 0
+            ? L.T("Keine Duplikate gefunden.")
+            : L.F("{0:N0} Gruppen · {1} verschwendet", _dups.Count, DiskAnalyzer.FormatSize(_dups.Sum(g => g.Wasted)));
+    }
+
+    private string DupText() => _dups is { Count: > 0 }
+        ? new CheckSection("Duplikate", _dups.Take(30).Select(g => new CheckItem(g.Name, $"{g.CountText} × {g.SizeText} → {g.WastedText}\n{g.PathsText}"))).ToText()
+        : "";
+
+    /* ------------------------------------------------------------ Löschen */
+
+    /// <summary>Markierte Zeilen der Tabelle im sichtbaren Reiter.</summary>
+    private List<object> SelectedRows()
+    {
+        var grid = Tabs.SelectedIndex switch
+        {
+            1 => ContentGrid,
+            2 => LargestGrid,
+            4 => OldGrid,
+            5 => DupGrid,
+            _ => null,
+        };
+        return grid?.SelectedItems?.Cast<object>().ToList() ?? new List<object>();
+    }
+
+    private void Delete_Click(object sender, RoutedEventArgs e) => _ = DeleteAsync(SelectedRows().OfType<DiskNode>().ToList(), null);
+
+    private void DeleteDup_Click(object sender, RoutedEventArgs e) => _ = DeleteAsync(null, SelectedRows().OfType<DuplicateGroup>().ToList());
+
+    private void DeleteSelected_Click(object sender, RoutedEventArgs e) => _ = DeleteAsync(ContentGrid.SelectedItems.OfType<DiskNode>().ToList(), null);
+
+    private void DeleteDupSelected_Click(object sender, RoutedEventArgs e)
+    {
+        var groups = DupGrid.SelectedItems.OfType<DuplicateGroup>().ToList();
+        if (groups.Count == 0) { DupStatus.Text = L.T(OperatingSystem.IsMacOS() ? "Bitte zuerst Gruppen markieren (⌘A für alle)." : "Bitte zuerst Gruppen markieren (Strg+A für alle)."); return; }
+        _ = DeleteAsync(null, groups);
+    }
+
+    /// <summary>Entf – am Mac auch ⌘⌫ wie im Finder.</summary>
+    private static bool IsDeleteKey(KeyEventArgs e) =>
+        e.Key == Key.Delete || (e.Key == Key.Back && e.KeyModifiers.HasFlag(KeyModifiers.Meta));
+
+    private void Grid_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (!IsDeleteKey(e) || sender is not DataGrid g) return;
+        e.Handled = true;
+        if (g == DupGrid) _ = DeleteAsync(null, g.SelectedItems.OfType<DuplicateGroup>().ToList());
+        else _ = DeleteAsync(g.SelectedItems.OfType<DiskNode>().ToList(), null);
+    }
+
+    private void Tree_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (!IsDeleteKey(e) || FolderTree.SelectedItem is not DiskNode n) return;
+        e.Handled = true;
+        _ = DeleteAsync(new List<DiskNode> { n }, null);
+    }
+
+    /// <summary>Löschen mit Sicherheitsabfrage: lokal in den Papierkorb, ohne Papierkorb (NAS) nur nach zweiter Bestätigung endgültig.</summary>
+    private async Task DeleteAsync(List<DiskNode> nodes, List<DuplicateGroup> groups)
+    {
+        if (_root == null || _cts != null) return;
+        var plan = groups != null ? DiskCleaner.PlanDuplicates(groups) : DiskCleaner.Plan(nodes ?? new List<DiskNode>());
+        if (plan.IsEmpty)
+        {
+            StatusText.Text = groups is { Count: > 0 } || nodes is { Count: > 0 }
+                ? L.T("Nichts zu löschen – der analysierte Ordner selbst wird hier nicht gelöscht.")
+                : L.T("Bitte zuerst Einträge markieren.");
+            return;
+        }
+        var title = plan.Permanent ? L.T("Endgültig löschen") : L.T("In den Papierkorb verschieben");
+        if (!await ConfirmAsync(title, DiskCleaner.Prompt(plan, groups), plan.Permanent ? L.T("Endgültig löschen") : L.T("In den Papierkorb"), plan.Permanent)) return;
+        if (plan.Permanent && !await ConfirmAsync(title, L.F("Wirklich {0} endgültig löschen? Das lässt sich nicht rückgängig machen.", DiskAnalyzer.FormatSize(plan.Bytes)),
+                L.T("Endgültig löschen"), true)) return;
+
+        _cts = new CancellationTokenSource();
+        SetBusy(true);
+        var progress = new Progress<string>(p => StatusText.Text = L.T("Lösche …") + " " + p);
+        try
+        {
+            var ct = _cts.Token;
+            var result = await Task.Run(() => DiskCleaner.Execute(plan, progress, ct));
+            DiskCleaner.ApplyToTree(result, _dups);
+            await RefreshAfterDeleteAsync();
+            StatusText.Text = DiskCleaner.ResultText(result);
+            if (result.Errors.Count > 0)
+                await ConfirmAsync("Net-Stuff", DiskCleaner.ErrorText(result), "OK", false, null);
+        }
+        catch (Exception ex) { StatusText.Text = L.T("Fehler: ") + NetUtil.ErrorText(ex); }
+        finally
+        {
+            _cts = null;
+            SetBusy(false);
+        }
+    }
+
+    /// <summary>Nach dem Löschen: Auswertung, Listen und Übersicht mit dem bereinigten Baum neu berechnen.</summary>
+    private async Task RefreshAfterDeleteAsync()
+    {
+        var root = _root;
+        int years = SelectedYears();
+        var (report, old) = await Task.Run(() => (DiskAnalyzer.Analyze(root), DiskAnalyzer.OldFiles(root, years)));
+        _report = report;
+        var sections = DiskAnalyzer.Sections(_scanner, _report, old);
+        SummaryPanel.Children.Clear();
+        foreach (var s in sections) SummaryPanel.Children.Add(UiFactory.Section(s));
+        _text = string.Concat(sections.Select(s => s.ToText())) + DupText();
+        LargestGrid.ItemsSource = _report.LargestFiles;
+        TypesGrid.ItemsSource = _report.Types;
+        ShowOld(old);
+        if (_dups != null) ShowDups();
+        var cur = _current;
+        while (cur != null && cur.IsRemoved) cur = cur.Parent;
+        ShowFolder(cur ?? _root);
     }
 
     /* ------------------------------------------------------------ Export */

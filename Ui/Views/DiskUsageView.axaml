@@ -63,7 +63,7 @@
 
             <TabItem Header="{l:T 'Ordner'}">
                 <Grid ColumnDefinitions="360,6,*" Margin="0,8,0,0">
-                    <TreeView x:Name="FolderTree" SelectionChanged="FolderTree_SelectionChanged">
+                    <TreeView x:Name="FolderTree" SelectionChanged="FolderTree_SelectionChanged" KeyDown="Tree_KeyDown">
                         <TreeView.ItemTemplate>
                             <TreeDataTemplate x:DataType="s:DiskNode" ItemsSource="{Binding SubFolders}">
                                 <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding FullPath}">
@@ -80,14 +80,18 @@
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                                 <Button Content="{l:T 'Nach oben'}" Click="Up_Click" />
                                 <Button x:Name="RevealCurrentButton" Content="{l:T 'Im Finder zeigen'}" Click="RevealCurrent_Click" />
+                                <Button Content="{l:T 'In den Papierkorb …'}" Click="DeleteSelected_Click"
+                                        ToolTip.Tip="{l:T 'Markierte Einträge löschen (Entf bzw. ⌘⌫). Mehrere mit ⌘/⇧ markieren.'}" />
                             </StackPanel>
                         </Grid>
-                        <DataGrid x:Name="ContentGrid" x:DataType="s:DiskNode" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True"
+                        <DataGrid x:Name="ContentGrid" x:DataType="s:DiskNode" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True" SelectionMode="Extended" KeyDown="Grid_KeyDown"
                                   DoubleTapped="ContentGrid_DoubleTapped">
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem Header="{l:T 'Im Finder zeigen'}" Click="Reveal_Click" />
                                     <MenuItem Header="{l:T 'Pfad kopieren'}" Click="CopyPath_Click" />
+                                    <Separator />
+                                    <MenuItem Header="{l:T 'In den Papierkorb verschieben …'}" Click="Delete_Click" />
                                 </ContextMenu>
                             </DataGrid.ContextMenu>
                             <DataGrid.Columns>
@@ -105,12 +109,14 @@
             </TabItem>
 
             <TabItem Header="{l:T 'Größte Dateien'}">
-                <DataGrid x:Name="LargestGrid" x:DataType="s:DiskNode" Margin="0,8,0,0" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True"
+                <DataGrid x:Name="LargestGrid" x:DataType="s:DiskNode" Margin="0,8,0,0" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True" SelectionMode="Extended" KeyDown="Grid_KeyDown"
                           DoubleTapped="Grid_DoubleTapped">
                     <DataGrid.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="{l:T 'Im Finder zeigen'}" Click="Reveal_Click" />
                             <MenuItem Header="{l:T 'Pfad kopieren'}" Click="CopyPath_Click" />
+                            <Separator />
+                            <MenuItem Header="{l:T 'In den Papierkorb verschieben …'}" Click="Delete_Click" />
                         </ContextMenu>
                     </DataGrid.ContextMenu>
                     <DataGrid.Columns>
@@ -157,11 +163,13 @@
                         </ComboBox>
                         <TextBlock x:Name="OldSummary" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0,0,0" />
                     </StackPanel>
-                    <DataGrid x:Name="OldGrid" x:DataType="s:DiskNode" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True" DoubleTapped="Grid_DoubleTapped">
+                    <DataGrid x:Name="OldGrid" x:DataType="s:DiskNode" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True" SelectionMode="Extended" KeyDown="Grid_KeyDown" DoubleTapped="Grid_DoubleTapped">
                         <DataGrid.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="{l:T 'Im Finder zeigen'}" Click="Reveal_Click" />
                                 <MenuItem Header="{l:T 'Pfad kopieren'}" Click="CopyPath_Click" />
+                                <Separator />
+                                <MenuItem Header="{l:T 'In den Papierkorb verschieben …'}" Click="Delete_Click" />
                             </ContextMenu>
                         </DataGrid.ContextMenu>
                         <DataGrid.Columns>
@@ -186,16 +194,20 @@
                                 <ComboBoxItem Content="100 MB" Tag="104857600" />
                             </ComboBox>
                             <Button x:Name="DupButton" Content="{l:T 'Duplikate suchen'}" Click="Dup_Click" />
+                            <Button x:Name="DupDeleteButton" Content="{l:T 'Markierte bereinigen …'}" Click="DeleteDupSelected_Click" IsEnabled="False"
+                                    ToolTip.Tip="{l:T 'Löscht in den markierten Gruppen alle Kopien – die erste Datei jeder Gruppe bleibt erhalten.'}" />
                             <TextBlock x:Name="DupStatus" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0,0,0" />
                         </StackPanel>
                         <TextBlock Classes="Status" TextWrapping="Wrap" Margin="0,6,0,0"
                                    Text="{l:T 'Vergleicht den Inhalt (SHA-256), nicht nur Name und Größe. Dateien gleicher Größe werden dafür gelesen – auf Netzlaufwerken kann das dauern. Nur-Cloud-Dateien werden übersprungen.'}" />
                     </StackPanel>
-                    <DataGrid x:Name="DupGrid" x:DataType="s:DuplicateGroup" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True" DoubleTapped="Grid_DoubleTapped">
+                    <DataGrid x:Name="DupGrid" x:DataType="s:DuplicateGroup" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True" SelectionMode="Extended" KeyDown="Grid_KeyDown" DoubleTapped="Grid_DoubleTapped">
                         <DataGrid.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="{l:T 'Im Finder zeigen'}" Click="Reveal_Click" />
                                 <MenuItem Header="{l:T 'Pfad kopieren'}" Click="CopyPath_Click" />
+                                <Separator />
+                                <MenuItem Header="{l:T 'Duplikate löschen (erste Datei behalten) …'}" Click="DeleteDup_Click" />
                             </ContextMenu>
                         </DataGrid.ContextMenu>
                         <DataGrid.Columns>
