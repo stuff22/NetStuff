@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -18,6 +19,7 @@ public partial class DiskUsagePage : ToolPage
     private DiskAnalyzer _scanner;
     private DiskNode _root, _current;
     private DiskReport _report;
+    private List<CleanupSuggestion> _suggestions = new();
     private string _text = "";
 
     public DiskUsagePage()
@@ -109,7 +111,7 @@ public partial class DiskUsagePage : ToolPage
     {
         StartButton.IsEnabled = !busy;
         StopButton.IsEnabled = busy;
-        DupButton.IsEnabled = !busy && _root != null;
+        DupButton.IsEnabled = VersionButton.IsEnabled = !busy && _root != null;
         CopyButton.IsEnabled = CsvButton.IsEnabled = !busy && _root != null;
         Tabs.IsEnabled = !busy && _root != null;
         Progress.IsIndeterminate = busy;
@@ -148,6 +150,10 @@ public partial class DiskUsagePage : ToolPage
         ShowOld(old);
         DupGrid.ItemsSource = null;
         DupStatus.Text = "";
+        VersionGrid.ItemsSource = null;
+        VersionStatus.Text = "";
+        _suggestions = DiskCleanup.Suggestions(_report);
+        ShowSuggestions();
         Tabs.SelectedIndex = 0;
     }
 
@@ -193,6 +199,8 @@ public partial class DiskUsagePage : ToolPage
     {
         DiskNode n => n.FullPath,
         DuplicateGroup g => g.FirstPath,
+        CleanupSuggestion s => s.FullPath,
+        VersionFile v => v.FullPath,
         _ => null,
     };
 
@@ -238,6 +246,75 @@ public partial class DiskUsagePage : ToolPage
             + (old.Count > old.Largest.Count ? " · " + L.F("die {0:N0} größten werden angezeigt", old.Largest.Count) : "");
     }
 
+    /* ------------------------------------------------------------ Aufräumen */
+
+    private void SafetyBox_Changed(object sender, SelectionChangedEventArgs e) => ShowSuggestions();
+
+    private void ShowSuggestions()
+    {
+        if (CleanupGrid == null || CleanupSummary == null) return;
+        var tag = (SafetyBox.SelectedItem as ComboBoxItem)?.Tag as string;
+        CleanupGrid.ItemsSource = string.IsNullOrEmpty(tag) ? _suggestions : _suggestions.Where(s => s.Safety.ToString() == tag).ToList();
+        long Sum(CleanupSafety s) => _suggestions.Where(x => x.Safety == s).Sum(x => x.Size);
+        CleanupSummary.Text = _suggestions.Count == 0
+            ? L.T("Keine Löschvorschläge.")
+            : L.F("Gefahrlos {0} · Prüfen {1} · Nicht löschen {2}", DiskAnalyzer.FormatSize(Sum(CleanupSafety.Safe)),
+                DiskAnalyzer.FormatSize(Sum(CleanupSafety.Review)), DiskAnalyzer.FormatSize(Sum(CleanupSafety.Keep)));
+    }
+
+    /* ------------------------------------------------------------ Versionen */
+
+    private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Beim ersten Öffnen automatisch suchen (liest nur gleich große Dateien, geht schnell)
+        if (e.OriginalSource == Tabs && Tabs.SelectedItem == VersionTab && VersionGrid.ItemsSource == null && _root != null && _cts == null
+            && string.IsNullOrEmpty(VersionStatus.Text))
+            Versions_Click(null, null);
+    }
+
+    private async void Versions_Click(object sender, RoutedEventArgs e)
+    {
+        if (_root == null || _cts != null) return;
+        _cts = new CancellationTokenSource();
+        StartButton.IsEnabled = DupButton.IsEnabled = VersionButton.IsEnabled = false;
+        StopButton.IsEnabled = true;
+        Progress.IsIndeterminate = true;
+        VersionGrid.ItemsSource = null;
+        VersionStatus.Text = L.T("Suche Versionen …");
+        var progress = new Progress<(long Done, long Total)>(p =>
+        {
+            if (p.Total <= 0) return;
+            Progress.IsIndeterminate = false;
+            Progress.Maximum = p.Total;
+            Progress.Value = p.Done;
+            VersionStatus.Text = L.F("Vergleiche Inhalte: {0} von {1}", DiskAnalyzer.FormatSize(p.Done), DiskAnalyzer.FormatSize(p.Total));
+        });
+        try
+        {
+            var groups = await DiskCleanup.FindVersionsAsync(_root, progress, _cts.Token);
+            var view = new ListCollectionView(groups.SelectMany(g => g.Files).ToList());
+            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(VersionFile.GroupLabel)));
+            VersionGrid.ItemsSource = view;
+            var files = groups.SelectMany(g => g.Files).Where(f => !f.Keep).ToList();
+            VersionStatus.Text = groups.Count == 0
+                ? L.T("Keine Dateien mit mehreren Versionen gefunden.")
+                : L.F("{0:N0} Gruppen · identische Kopien {1} · ältere Versionen {2}", groups.Count,
+                    DiskAnalyzer.FormatSize(files.Where(f => f.Safety == CleanupSafety.Safe).Sum(f => f.Size)),
+                    DiskAnalyzer.FormatSize(files.Where(f => f.Safety == CleanupSafety.Review).Sum(f => f.Size)));
+            _text += DiskCleanup.VersionSummary(groups).ToText();
+        }
+        catch (OperationCanceledException) { VersionStatus.Text = L.T("Abgebrochen"); }
+        catch (Exception ex) { VersionStatus.Text = L.T("Fehler: ") + NetUtil.ErrorText(ex); }
+        finally
+        {
+            _cts = null;
+            StartButton.IsEnabled = DupButton.IsEnabled = VersionButton.IsEnabled = true;
+            StopButton.IsEnabled = false;
+            Progress.IsIndeterminate = false;
+            Progress.Value = 0;
+        }
+    }
+
     /* ------------------------------------------------------------ Duplikate */
 
     private async void Dup_Click(object sender, RoutedEventArgs e)
@@ -245,7 +322,7 @@ public partial class DiskUsagePage : ToolPage
         if (_root == null || _cts != null) return;
         long min = (MinSizeBox.SelectedItem as ComboBoxItem)?.Tag is string s && long.TryParse(s, out var m) ? m : 1 << 20;
         _cts = new CancellationTokenSource();
-        StartButton.IsEnabled = DupButton.IsEnabled = false;
+        StartButton.IsEnabled = DupButton.IsEnabled = VersionButton.IsEnabled = false;
         StopButton.IsEnabled = true;
         Progress.IsIndeterminate = false;
         Progress.Maximum = 1;
@@ -274,7 +351,7 @@ public partial class DiskUsagePage : ToolPage
         finally
         {
             _cts = null;
-            StartButton.IsEnabled = DupButton.IsEnabled = true;
+            StartButton.IsEnabled = DupButton.IsEnabled = VersionButton.IsEnabled = true;
             StopButton.IsEnabled = false;
             Progress.Value = 0;
         }

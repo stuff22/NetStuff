@@ -29,6 +29,23 @@ if (Array.IndexOf(args, "--make-test-jpeg") is var mi and >= 0 && mi + 1 < args.
     return 0;
 }
 
+// Löschvorschläge und Versionen eines Ordners auflisten (liest nur): dotnet run --project CoreTests -- --cleanup ~/Downloads
+if (Array.IndexOf(args, "--cleanup") is var ci and >= 0 && ci + 1 < args.Length)
+{
+    var root = await new NetStuff.Services.DiskAnalyzer().ScanAsync(args[ci + 1], default);
+    var sugg = NetStuff.Services.DiskCleanup.Suggestions(NetStuff.Services.DiskAnalyzer.Analyze(root));
+    Console.Write(NetStuff.Services.DiskCleanup.Summary(sugg).ToText());
+    foreach (var s in sugg.GroupBy(x => x.Safety).SelectMany(g => g.OrderByDescending(x => x.Size).Take(15))) Console.WriteLine($"  {s.SafetyText,-14} {s.SizeText,10}  {s.Category,-28} {s.FullPath}\n                 {s.ReasonText}");
+    var groups = await NetStuff.Services.DiskCleanup.FindVersionsAsync(root, null, default);
+    Console.Write(NetStuff.Services.DiskCleanup.VersionSummary(groups).ToText());
+    foreach (var g in groups.Take(40))
+    {
+        Console.WriteLine($"  [{g.Name}]  {g.Folder}");
+        foreach (var f in g.Files) Console.WriteLine($"     {(f.Keep ? "BEHALTEN" : f.Safety.ToString()),-9} {f.Name,-50} {f.MarkerText,-18} {f.SizeText,10}  {f.ComparisonText}  → {f.SuggestionText}");
+    }
+    return 0;
+}
+
 // Exif einer Datei anzeigen: dotnet run --project CoreTests -- --exif foto.heic
 if (Array.IndexOf(args, "--exif") is var ei and >= 0 && ei + 1 < args.Length)
 {

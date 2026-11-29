@@ -25,7 +25,7 @@
 
         <StackPanel>
             <TextBlock Text="Speicher-Checker" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Zeigt wie TreeSize, welche Ordner und Dateien den meisten Platz belegen – auf lokalen Laufwerken, USB-Datenträgern und Netzwerkfreigaben. Findet Aufräum-Kandidaten wie Papierkorb, Caches, alte Installer, uralte Dateien und Duplikate." Style="{StaticResource PageSubtitle}" />
+            <TextBlock Text="Zeigt wie TreeSize, welche Ordner und Dateien den meisten Platz belegen – auf lokalen Laufwerken, USB-Datenträgern und Netzwerkfreigaben. Schlägt vor, was sich gefahrlos löschen lässt, und vergleicht Duplikate und mehrere Versionen derselben Datei." Style="{StaticResource PageSubtitle}" />
         </StackPanel>
 
         <!-- Eingabe -->
@@ -61,12 +61,59 @@
             <ProgressBar x:Name="Progress" Height="4" VerticalAlignment="Center" />
         </DockPanel>
 
-        <TabControl Grid.Row="3" x:Name="Tabs" IsEnabled="False">
+        <TabControl Grid.Row="3" x:Name="Tabs" IsEnabled="False" SelectionChanged="Tabs_SelectionChanged">
             <!-- Übersicht -->
             <TabItem Header="Übersicht">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,8,0">
                     <StackPanel x:Name="SummaryPanel" />
                 </ScrollViewer>
+            </TabItem>
+
+            <!-- Löschvorschläge -->
+            <TabItem Header="Aufräumen">
+                <DockPanel Margin="0,8,0,0">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Anzeigen" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox x:Name="SafetyBox" Width="210" SelectionChanged="SafetyBox_Changed">
+                                <ComboBoxItem Content="Alle Vorschläge" Tag="" IsSelected="True" />
+                                <ComboBoxItem Content="Nur gefahrlose" Tag="Safe" />
+                                <ComboBoxItem Content="Nur zu prüfende" Tag="Review" />
+                                <ComboBoxItem Content="Nicht löschen" Tag="Keep" />
+                            </ComboBox>
+                            <TextBlock x:Name="CleanupSummary" VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Net-Stuff löscht nichts selbst – nur Vorschläge. Gefahrlos: wird neu erzeugt oder ist sicher überflüssig. Prüfen: wahrscheinlich überflüssig, vorher ansehen. Nicht löschen: Systemordner, Programme, Mediatheken oder vom System verwaltet – dafür steht der richtige Weg in der Begründung." />
+                    </StackPanel>
+                    <DataGrid x:Name="CleanupGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                              EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Empfehlung" SortMemberPath="SafetyOrder" Width="135">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Level, Converter={StaticResource LevelToGlyph}}" FontFamily="{StaticResource IconFont}"
+                                                       Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}" Margin="0,2,6,0" />
+                                            <TextBlock Text="{Binding SafetyText}" Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Größe" Binding="{Binding SizeText}" SortMemberPath="Size" Width="90" />
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="160" />
+                            <DataGridTextColumn Header="Kategorie" Binding="{Binding CategoryText}" Width="190" />
+                            <DataGridTemplateColumn Header="Begründung" Width="2*" MinWidth="260">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ReasonText}" TextWrapping="Wrap" Margin="0,3" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Ordner" Binding="{Binding FolderPath}" Width="2*" MinWidth="200" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
             </TabItem>
 
             <!-- Ordnerbaum + Inhalt -->
@@ -203,6 +250,50 @@
                             <DataGridTextColumn Header="Anzahl" Binding="{Binding CountText}" Width="70" />
                             <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="160" />
                             <DataGridTextColumn Header="Fundorte" Binding="{Binding PathsText}" Width="2*" MinWidth="240" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Mehrere Versionen derselben Datei -->
+            <TabItem x:Name="VersionTab" Header="Versionen">
+                <DockPanel Margin="0,8,0,0">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Button x:Name="VersionButton" Content="Versionen suchen" Height="34" Click="Versions_Click" />
+                            <TextBlock x:Name="VersionStatus" VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Findet im selben Ordner mehrere Versionen einer Datei: Versionsnummern (v2, 1.5.0), Datum im Namen, „final“/„neu“/„alt“ und Kopien („(1)“, „Kopie“). Die neueste wird zum Behalten vorgeschlagen, die übrigen werden mit ihr verglichen – bei gleicher Größe auch der Inhalt (SHA-256). Bei Fotos, Videos und Musik zählen nur Kopien." />
+                    </StackPanel>
+                    <DataGrid x:Name="VersionGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                              MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}">
+                        <DataGrid.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="6,10,0,4" />
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </DataGrid.GroupStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Vorschlag" Width="290">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Level, Converter={StaticResource LevelToGlyph}}" FontFamily="{StaticResource IconFont}"
+                                                       Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}" Margin="0,2,6,0" />
+                                            <TextBlock Text="{Binding SuggestionText}" Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="180" />
+                            <DataGridTextColumn Header="Merkmal" Binding="{Binding MarkerText}" Width="120" />
+                            <DataGridTextColumn Header="Geändert" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="135" />
+                            <DataGridTextColumn Header="Größe" Binding="{Binding SizeText}" SortMemberPath="Size" Width="90" />
+                            <DataGridTextColumn Header="Vergleich" Binding="{Binding ComparisonText}" Width="240" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

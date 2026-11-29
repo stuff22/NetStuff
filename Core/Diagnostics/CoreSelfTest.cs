@@ -174,6 +174,112 @@ public static class CoreSelfTest
             }
         });
 
+        // Löschvorschläge: Namenszerlegung und geschützte Orte
+        await T("Speicher-Checker: Namen & Schutz", () =>
+        {
+            var cases = new (string Name, bool Media, string Key, string Marker)[]
+            {
+                ("Angebot_v2", false, "angebot", "v2"),
+                ("Angebot v3.1", false, "angebot", "v3.1"),
+                ("Bericht (1)", false, "bericht", "(1)"),
+                ("Bericht - Kopie", false, "bericht", "Kopie"),
+                ("Kopie von Bericht", false, "bericht", "Kopie"),
+                ("Setup-1.4.2", false, "setup", "1.4.2"),
+                ("Plan_2025-03-01", false, "plan", "2025-03-01"),
+                ("Plan 01.04.2025 final", false, "plan", "01.04.2025 final"),
+                ("Vertrag_final2", false, "vertrag", "final2"),
+                ("IMG_2024-05-01 12.30.15", true, "img 2024 05 01 12 30 15", ""),
+                ("IMG_0001 (1)", true, "img 0001", "(1)"),
+                ("Final", false, "final", ""),
+                ("Scan_2019-09-27_21.47", false, "scan", "2019-09-27 21.47"),
+                ("Traunfellner am 2019-11-26 um 08.42.00", false, "traunfellner am", "2019-11-26 um 08.42.00"),
+                ("Protokoll_EB.43183.2021.24848.1", false, "protokoll eb 43183 2021 24848 1", ""),
+            };
+            foreach (var c in cases)
+            {
+                var p = DiskCleanup.ParseName(c.Name, c.Media);
+                if (p.Key != c.Key || p.Marker != c.Marker) throw new Exception($"„{c.Name}“ → „{p.Key}“ / „{p.Marker}“ (erwartet „{c.Key}“ / „{c.Marker}“)");
+            }
+            var prot = new (string Path, CleanupSafety? Cap)[]
+            {
+                (@"C:\Windows\System32\drivers", CleanupSafety.Keep),
+                (@"C:\Windows\Temp\x.tmp", CleanupSafety.Review),
+                (@"C:\Program Files\App\cache", CleanupSafety.Keep),
+                (@"C:\Users\anna\AppData\Local\Temp\x.tmp", null),
+                (@"\\nas\daten\Windows\alt.bak", CleanupSafety.Keep),
+                ("/System/Library/Caches", CleanupSafety.Keep),
+                ("/Library/Caches/com.x", CleanupSafety.Review),
+                ("/Users/anna/Library/Caches/com.x", null),
+                ("/Users/anna/Pictures/Fotos-Mediathek.photoslibrary/resources/derivatives", CleanupSafety.Keep),
+                ("/Users/anna/dev/app/.git/objects/pack/x.pack", CleanupSafety.Keep),
+                ("/Applications/Xcode.app/Contents/x.dmg", CleanupSafety.Keep),
+                ("/Volumes/Daten/Downloads/setup.dmg", null),
+                ("/Users/anna/Library/CloudStorage/OneDrive-Firma/Kunden/log.log", CleanupSafety.Review),
+                (@"C:\Users\anna\OneDrive - Firma\Dokumente\a.bak", CleanupSafety.Review),
+            };
+            foreach (var (path, cap) in prot)
+                if (DiskCleanup.Protection(path)?.Cap != cap) throw new Exception($"{path}: {DiskCleanup.Protection(path)?.Cap} statt {cap}");
+            return Task.FromResult($"{cases.Length} Namen, {prot.Length} Pfade");
+        });
+
+        // Versionen vergleichen (Testordner)
+        await T("Speicher-Checker: Versionen", async () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "netstuff-versions-" + Guid.NewGuid().ToString("N")[..8]);
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "Fotos"));
+                Directory.CreateDirectory(Path.Combine(dir, "Library", "Caches", "com.test"));
+                Directory.CreateDirectory(Path.Combine(dir, "Projekt", "Cache"));
+                Directory.CreateDirectory(Path.Combine(dir, "Website", "wp-includes"));
+                void W(string name, string text, int daysAgo)
+                {
+                    var p = Path.Combine(dir, name);
+                    File.WriteAllText(p, text);
+                    File.SetLastWriteTimeUtc(p, DateTime.UtcNow.AddDays(-daysAgo));
+                }
+                W("Angebot_v1.docx", "erste Fassung", 30);
+                W("Angebot_v2.docx", "zweite Fassung, länger", 20);
+                W("Angebot_v3.docx", "dritte Fassung, noch länger", 10);
+                W("Bericht.pdf", "gleicher Inhalt", 5);
+                W("Bericht (1).pdf", "gleicher Inhalt", 5);
+                W("Setup-1.4.2.dmg", new string('a', 1_100_000), 60);   // Installer zählen erst ab 1 MB
+                W("Setup-1.5.0.dmg", new string('b', 1_200_000), 3);
+                W(Path.Combine("Fotos", "IMG_0001.jpg"), "a", 1);
+                W(Path.Combine("Fotos", "IMG_0002.jpg"), "b", 1);
+                W(Path.Combine("Library", "Caches", "com.test", "x.bin"), "cache", 30);
+                W(Path.Combine("Projekt", "Cache", "Cache.php"), "<?php class Cache {}", 30);
+                W(Path.Combine("Website", "wp-config.php"), "<?php", 30);
+                W(Path.Combine("Website", "logo_v1.png"), "a", 30);
+                W(Path.Combine("Website", "logo_v2.png"), "bb", 20);
+
+                var root = await new DiskAnalyzer().ScanAsync(dir, CancellationToken.None);
+                var groups = await DiskCleanup.FindVersionsAsync(root, null, CancellationToken.None);
+                string Desc() => string.Join(" | ", groups.Select(g => g.Name + ": " + string.Join(", ", g.Files.Select(f => (f.Keep ? "*" : "") + f.Name + "=" + f.Safety))));
+                if (groups.Count != 3) throw new Exception($"{groups.Count} Gruppen: {Desc()}");
+                var angebot = groups.Single(g => g.Name == "angebot.docx");
+                if (angebot.Keeper.Name != "Angebot_v3.docx" || angebot.Files.Count != 3) throw new Exception("Angebot: " + Desc());
+                var bericht = groups.Single(g => g.Name == "bericht.pdf");
+                if (bericht.Keeper.Name != "Bericht.pdf" || bericht.Files[1].Safety != CleanupSafety.Safe || bericht.Files[1].Identical != true)
+                    throw new Exception("Bericht: " + Desc());
+                if (groups.Single(g => g.Name == "setup.dmg").Keeper.Name != "Setup-1.5.0.dmg") throw new Exception("Setup: " + Desc());
+
+                var report = DiskAnalyzer.Analyze(root);
+                var sugg = DiskCleanup.Suggestions(report);
+                var cache = sugg.FirstOrDefault(s => s.Name == "Caches");
+                if (cache?.Safety != CleanupSafety.Safe) throw new Exception("Library/Caches: " + cache?.Safety);
+                var codeCache = sugg.FirstOrDefault(s => s.Name == "Cache");
+                if (codeCache?.Safety != CleanupSafety.Review) throw new Exception("Projekt/Cache: " + codeCache?.Safety);
+                var dmg = sugg.FirstOrDefault(s => s.Name == "Setup-1.4.2.dmg");
+                if (dmg?.Safety != CleanupSafety.Review) throw new Exception("Installer: " + dmg?.Safety);
+                return $"{groups.Count} Gruppen · {DiskAnalyzer.FormatSize(groups.Sum(g => g.Reclaimable))} frei · {sugg.Count} Löschvorschläge";
+            }
+            finally
+            {
+                try { Directory.Delete(dir, true); } catch { }
+            }
+        });
+
         // CDP-Parser
         await T("CDP-Parser", () =>
         {

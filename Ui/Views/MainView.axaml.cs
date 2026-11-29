@@ -46,6 +46,11 @@ public partial class MainView : UserControl
         AddHandler(Button.ClickEvent, OnAnyButtonClick, RoutingStrategies.Bubble, handledEventsToo: true);
 
         Open(Tools.Find(UiOptions.Page ?? "")?.Key ?? "dashboard", UiOptions.Param, UiOptions.Run);
+        if (UiOptions.Tab is int tab)
+            Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+            {
+                if (CurrentView?.GetVisualDescendants().OfType<TabControl>().FirstOrDefault() is { } tc) tc.SelectedIndex = tab;
+            }, TimeSpan.FromSeconds(Math.Max(1, UiOptions.SnapDelay - 3)));
         if (UiOptions.Card is int card)
             Avalonia.Threading.DispatcherTimer.RunOnce(() =>
                 CurrentView?.GetVisualDescendants().OfType<Controls.CardList>().FirstOrDefault(c => c.IsEffectivelyVisible)?.Tap(card),

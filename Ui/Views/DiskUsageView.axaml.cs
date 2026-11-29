@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using NetStuff.Infrastructure;
@@ -19,6 +20,7 @@ public partial class DiskUsageView : ToolView
     private DiskAnalyzer _scanner;
     private DiskNode _root, _current;
     private DiskReport _report;
+    private List<CleanupSuggestion> _suggestions = new();
     private string _text = "";
     private bool _locationsLoaded;
 
@@ -44,9 +46,15 @@ public partial class DiskUsageView : ToolView
                 : "Netzwerkfreigaben zuerst im Finder verbinden (⌘K, z. B. smb://nas/freigabe) – sie erscheinen dann unter /Volumes in der Schnellauswahl. Über das Netzwerk dauert der Scan länger – Unterordner werden parallel gelesen.");
         if (UiOptions.DataDir != null) TargetBox.Text = Platform.DataDir;   // Testmodus
         Loaded += (_, _) => LoadLocations();
+        // Versionen: beim ersten Öffnen des Reiters automatisch suchen (liest nur gleich große Dateien, geht schnell)
+        Tabs.SelectionChanged += (_, e) =>
+        {
+            if (e.Source == Tabs && Tabs.SelectedItem == VersionTab && VersionGrid.ItemsSource == null && _root != null && _cts == null && VersionStatus.Text is null or "")
+                Versions_Click(null, null);
+        };
     }
 
-    private DataGrid[] Grids => new[] { ContentGrid, LargestGrid, OldGrid, DupGrid };
+    private DataGrid[] Grids => new[] { ContentGrid, LargestGrid, OldGrid, DupGrid, CleanupGrid, VersionGrid };
 
     public override void OnNavigatedTo(string parameter)
     {
@@ -137,7 +145,7 @@ public partial class DiskUsageView : ToolView
     {
         StartButton.IsEnabled = !busy;
         StopButton.IsEnabled = busy;
-        DupButton.IsEnabled = !busy && _root != null;
+        DupButton.IsEnabled = VersionButton.IsEnabled = !busy && _root != null;
         CopyButton.IsEnabled = CsvButton.IsEnabled = !busy && _root != null;
         Tabs.IsEnabled = !busy && _root != null;
         Progress.IsIndeterminate = busy;
@@ -176,6 +184,10 @@ public partial class DiskUsageView : ToolView
         ShowOld(old);
         DupGrid.ItemsSource = null;
         DupStatus.Text = "";
+        VersionGrid.ItemsSource = null;
+        VersionStatus.Text = "";
+        _suggestions = DiskCleanup.Suggestions(_report);
+        ShowSuggestions();
         Tabs.SelectedIndex = 0;
     }
 
@@ -221,18 +233,14 @@ public partial class DiskUsageView : ToolView
     {
         DiskNode n => n.FullPath,
         DuplicateGroup g => g.FirstPath,
+        CleanupSuggestion s => s.FullPath,
+        VersionFile v => v.FullPath,
         _ => null,
     };
 
     /// <summary>Ausgewählte Zeile der Tabelle im sichtbaren Reiter.</summary>
-    private object SelectedRow() => Tabs.SelectedIndex switch
-    {
-        1 => ContentGrid.SelectedItem,
-        2 => LargestGrid.SelectedItem,
-        4 => OldGrid.SelectedItem,
-        5 => DupGrid.SelectedItem,
-        _ => null,
-    };
+    private object SelectedRow() =>
+        (Tabs.SelectedItem as TabItem)?.GetLogicalDescendants().OfType<DataGrid>().FirstOrDefault()?.SelectedItem;
 
     private void Reveal_Click(object sender, RoutedEventArgs e)
     {
@@ -265,6 +273,68 @@ public partial class DiskUsageView : ToolView
             + (old.Count > old.Largest.Count ? " · " + L.F("die {0:N0} größten werden angezeigt", old.Largest.Count) : "");
     }
 
+    /* ------------------------------------------------------------ Aufräumen */
+
+    private void SafetyBox_Changed(object sender, SelectionChangedEventArgs e) => ShowSuggestions();
+
+    private void ShowSuggestions()
+    {
+        if (CleanupGrid == null) return;
+        var tag = (SafetyBox.SelectedItem as ComboBoxItem)?.Tag as string;
+        var list = string.IsNullOrEmpty(tag) ? _suggestions : _suggestions.Where(s => s.Safety.ToString() == tag).ToList();
+        CleanupGrid.ItemsSource = list;
+        long Sum(CleanupSafety s) => _suggestions.Where(x => x.Safety == s).Sum(x => x.Size);
+        CleanupSummary.Text = _suggestions.Count == 0
+            ? L.T("Keine Löschvorschläge.")
+            : L.F("Gefahrlos {0} · Prüfen {1} · Nicht löschen {2}", DiskAnalyzer.FormatSize(Sum(CleanupSafety.Safe)),
+                DiskAnalyzer.FormatSize(Sum(CleanupSafety.Review)), DiskAnalyzer.FormatSize(Sum(CleanupSafety.Keep)));
+    }
+
+    /* ------------------------------------------------------------ Versionen */
+
+    private async void Versions_Click(object sender, RoutedEventArgs e)
+    {
+        if (_root == null || _cts != null) return;
+        _cts = new CancellationTokenSource();
+        StartButton.IsEnabled = DupButton.IsEnabled = VersionButton.IsEnabled = false;
+        StopButton.IsEnabled = true;
+        Progress.IsIndeterminate = true;
+        VersionGrid.ItemsSource = null;
+        VersionStatus.Text = L.T("Suche Versionen …");
+        var progress = new Progress<(long Done, long Total)>(p =>
+        {
+            if (p.Total <= 0) return;
+            Progress.IsIndeterminate = false;
+            Progress.Maximum = p.Total;
+            Progress.Value = p.Done;
+            VersionStatus.Text = L.F("Vergleiche Inhalte: {0} von {1}", DiskAnalyzer.FormatSize(p.Done), DiskAnalyzer.FormatSize(p.Total));
+        });
+        try
+        {
+            var groups = await DiskCleanup.FindVersionsAsync(_root, progress, _cts.Token);
+            var view = new Avalonia.Collections.DataGridCollectionView(groups.SelectMany(g => g.Files).ToList());
+            view.GroupDescriptions.Add(new Avalonia.Collections.DataGridPathGroupDescription(nameof(VersionFile.GroupLabel)));
+            VersionGrid.ItemsSource = view;
+            var files = groups.SelectMany(g => g.Files).Where(f => !f.Keep).ToList();
+            VersionStatus.Text = groups.Count == 0
+                ? L.T("Keine Dateien mit mehreren Versionen gefunden.")
+                : L.F("{0:N0} Gruppen · identische Kopien {1} · ältere Versionen {2}", groups.Count,
+                    DiskAnalyzer.FormatSize(files.Where(f => f.Safety == CleanupSafety.Safe).Sum(f => f.Size)),
+                    DiskAnalyzer.FormatSize(files.Where(f => f.Safety == CleanupSafety.Review).Sum(f => f.Size)));
+            _text += DiskCleanup.VersionSummary(groups).ToText();
+        }
+        catch (OperationCanceledException) { VersionStatus.Text = L.T("Abgebrochen"); }
+        catch (Exception ex) { VersionStatus.Text = L.T("Fehler: ") + NetUtil.ErrorText(ex); }
+        finally
+        {
+            _cts = null;
+            StartButton.IsEnabled = DupButton.IsEnabled = VersionButton.IsEnabled = true;
+            StopButton.IsEnabled = false;
+            Progress.IsIndeterminate = false;
+            Progress.Value = 0;
+        }
+    }
+
     /* ------------------------------------------------------------ Duplikate */
 
     private async void Dup_Click(object sender, RoutedEventArgs e)
@@ -272,7 +342,7 @@ public partial class DiskUsageView : ToolView
         if (_root == null || _cts != null) return;
         long min = (MinSizeBox.SelectedItem as ComboBoxItem)?.Tag is string s && long.TryParse(s, out var m) ? m : 1 << 20;
         _cts = new CancellationTokenSource();
-        StartButton.IsEnabled = DupButton.IsEnabled = false;
+        StartButton.IsEnabled = DupButton.IsEnabled = VersionButton.IsEnabled = false;
         StopButton.IsEnabled = true;
         Progress.IsIndeterminate = false;
         Progress.Maximum = 1;
@@ -301,7 +371,7 @@ public partial class DiskUsageView : ToolView
         finally
         {
             _cts = null;
-            StartButton.IsEnabled = DupButton.IsEnabled = true;
+            StartButton.IsEnabled = DupButton.IsEnabled = VersionButton.IsEnabled = true;
             StopButton.IsEnabled = false;
             Progress.Value = 0;
         }

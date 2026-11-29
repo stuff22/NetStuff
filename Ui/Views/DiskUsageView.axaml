@@ -21,7 +21,7 @@
     <Grid RowDefinitions="Auto,Auto,Auto,*">
         <StackPanel>
             <TextBlock Classes="PageTitle" Text="{l:T 'Speicher-Checker'}" />
-            <TextBlock Classes="PageSubtitle" Text="{l:T 'Zeigt wie TreeSize, welche Ordner und Dateien den meisten Platz belegen – auf lokalen Laufwerken, USB-Datenträgern und Netzwerkfreigaben. Findet Aufräum-Kandidaten wie Papierkorb, Caches, alte Installer, uralte Dateien und Duplikate.'}" />
+            <TextBlock Classes="PageSubtitle" Text="{l:T 'Zeigt wie TreeSize, welche Ordner und Dateien den meisten Platz belegen – auf lokalen Laufwerken, USB-Datenträgern und Netzwerkfreigaben. Schlägt vor, was sich gefahrlos löschen lässt, und vergleicht Duplikate und mehrere Versionen derselben Datei.'}" />
         </StackPanel>
 
         <!-- Eingabe -->
@@ -59,6 +59,57 @@
                 <ScrollViewer Padding="0,8,8,0">
                     <StackPanel x:Name="SummaryPanel" />
                 </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{l:T 'Aufräumen'}">
+                <DockPanel Margin="0,8,0,0">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <WrapPanel ItemSpacing="8" LineSpacing="6">
+                            <TextBlock Text="{l:T 'Anzeigen'}" VerticalAlignment="Center" />
+                            <ComboBox x:Name="SafetyBox" Width="210" SelectedIndex="0" SelectionChanged="SafetyBox_Changed">
+                                <ComboBoxItem Content="{l:T 'Alle Vorschläge'}" Tag="" />
+                                <ComboBoxItem Content="{l:T 'Nur gefahrlose'}" Tag="Safe" />
+                                <ComboBoxItem Content="{l:T 'Nur zu prüfende'}" Tag="Review" />
+                                <ComboBoxItem Content="{l:T 'Nicht löschen'}" Tag="Keep" />
+                            </ComboBox>
+                            <TextBlock x:Name="CleanupSummary" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </WrapPanel>
+                        <TextBlock Classes="Status" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="{l:T 'Net-Stuff löscht nichts selbst – nur Vorschläge. Gefahrlos: wird neu erzeugt oder ist sicher überflüssig. Prüfen: wahrscheinlich überflüssig, vorher ansehen. Nicht löschen: Systemordner, Programme, Mediatheken oder vom System verwaltet – dafür steht der richtige Weg in der Begründung.'}" />
+                    </StackPanel>
+                    <DataGrid x:Name="CleanupGrid" x:DataType="s:CleanupSuggestion" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True"
+                              DoubleTapped="Grid_DoubleTapped">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{l:T 'Im Finder zeigen'}" Click="Reveal_Click" />
+                                <MenuItem Header="{l:T 'Pfad kopieren'}" Click="CopyPath_Click" />
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{l:T 'Empfehlung'}" SortMemberPath="SafetyOrder" Width="135">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate x:DataType="s:CleanupSuggestion">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0">
+                                            <TextBlock Text="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelGlyph}}" Foreground="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelBrush}}" FontWeight="Bold" />
+                                            <TextBlock Text="{Binding SafetyText}" Foreground="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelBrush}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="{l:T 'Größe'}" Binding="{Binding SizeText}" SortMemberPath="Size" Width="95" />
+                            <DataGridTextColumn Header="Name" l:Responsive.Card="Title" Binding="{Binding Name}" Width="*" MinWidth="170" />
+                            <DataGridTextColumn Header="{l:T 'Kategorie'}" Binding="{Binding CategoryText}" Width="190" l:Responsive.Priority="2" />
+                            <DataGridTemplateColumn Header="{l:T 'Begründung'}" Width="2*" MinWidth="260" l:Responsive.Priority="1">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate x:DataType="s:CleanupSuggestion">
+                                        <TextBlock Text="{Binding ReasonText}" TextWrapping="Wrap" Margin="12,4" VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="{l:T 'Ordner'}" Binding="{Binding FolderPath}" Width="2*" MinWidth="200" l:Responsive.Priority="3" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
             </TabItem>
 
             <TabItem Header="{l:T 'Ordner'}">
@@ -204,6 +255,45 @@
                             <DataGridTextColumn Header="{l:T 'Anzahl'}" Binding="{Binding CountText}" Width="75" />
                             <DataGridTextColumn Header="Name" l:Responsive.Card="Title" Binding="{Binding Name}" Width="*" MinWidth="160" />
                             <DataGridTextColumn Header="{l:T 'Fundorte'}" Binding="{Binding PathsText}" Width="2*" MinWidth="240" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem x:Name="VersionTab" Header="{l:T 'Versionen'}">
+                <DockPanel Margin="0,8,0,0">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <WrapPanel ItemSpacing="8" LineSpacing="6">
+                            <Button x:Name="VersionButton" Content="{l:T 'Versionen suchen'}" Click="Versions_Click" />
+                            <TextBlock x:Name="VersionStatus" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </WrapPanel>
+                        <TextBlock Classes="Status" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="{l:T 'Findet im selben Ordner mehrere Versionen einer Datei: Versionsnummern (v2, 1.5.0), Datum im Namen, „final“/„neu“/„alt“ und Kopien („(1)“, „Kopie“). Die neueste wird zum Behalten vorgeschlagen, die übrigen werden mit ihr verglichen – bei gleicher Größe auch der Inhalt (SHA-256). Bei Fotos, Videos und Musik zählen nur Kopien.'}" />
+                    </StackPanel>
+                    <DataGrid x:Name="VersionGrid" x:DataType="s:VersionFile" HeadersVisibility="Column" IsReadOnly="True" CanUserSortColumns="True"
+                              DoubleTapped="Grid_DoubleTapped">
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{l:T 'Im Finder zeigen'}" Click="Reveal_Click" />
+                                <MenuItem Header="{l:T 'Pfad kopieren'}" Click="CopyPath_Click" />
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{l:T 'Vorschlag'}" Width="290">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate x:DataType="s:VersionFile">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0">
+                                            <TextBlock Text="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelGlyph}}" Foreground="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelBrush}}" FontWeight="Bold" />
+                                            <TextBlock Text="{Binding SuggestionText}" Foreground="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelBrush}}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Name" l:Responsive.Card="Title" Binding="{Binding Name}" Width="*" MinWidth="180" />
+                            <DataGridTextColumn Header="{l:T 'Merkmal'}" Binding="{Binding MarkerText}" Width="120" l:Responsive.Priority="2" />
+                            <DataGridTextColumn Header="{l:T 'Geändert'}" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="135" />
+                            <DataGridTextColumn Header="{l:T 'Größe'}" Binding="{Binding SizeText}" SortMemberPath="Size" Width="90" />
+                            <DataGridTextColumn Header="{l:T 'Vergleich'}" Binding="{Binding ComparisonText}" Width="240" l:Responsive.Priority="1" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

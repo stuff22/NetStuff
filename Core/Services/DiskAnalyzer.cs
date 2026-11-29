@@ -543,7 +543,7 @@ public sealed class DiskAnalyzer
         catch { return null; }   // gesperrt, gelöscht, kein Zugriff
     }
 
-    private static async Task<string> FullHashAsync(string path, CancellationToken ct, Action<long> report)
+    internal static async Task<string> FullHashAsync(string path, CancellationToken ct, Action<long> report)
     {
         try
         {
@@ -758,6 +758,8 @@ public sealed class DiskAnalyzer
         list.Add(waste.Count > 0
             ? new CheckSection("Mögliche Platzverschwendung", waste, "Vorschläge – vor dem Löschen prüfen. Doppelte Dateien findet der Reiter „Duplikate“.")
             : new CheckSection("Mögliche Platzverschwendung", new[] { new CheckItem("", "Keine typischen Aufräum-Kandidaten gefunden.", Level.Ok) }));
+
+        if (r.Hints.Count > 0) list.Add(DiskCleanup.Summary(DiskCleanup.Suggestions(r)));
 
         foreach (var h in r.Hints.Where(h => h.Size > 0).Take(12))
             list.Add(new CheckSection(h.Title, h.Entries.Take(8).Select(e => new CheckItem(e.SizeText, e.FullPath)), h.Explanation));

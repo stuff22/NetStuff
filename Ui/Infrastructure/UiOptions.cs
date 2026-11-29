@@ -22,6 +22,9 @@ public static class UiOptions
     /// <summary>Test der Kartenansicht: öffnet kurz vor dem Screenshot die Details der N-ten Karte (0 = erste), z. B. „--card 0“.</summary>
     public static int? Card { get; private set; }
 
+    /// <summary>Test: Reiter Nr. N im Werkzeug auswählen, sobald es fertig ist (z. B. „--tab 1“).</summary>
+    public static int? Tab { get; private set; }
+
     public static void Parse(string[] args)
     {
         string Arg(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
@@ -34,6 +37,7 @@ public static class UiOptions
         DataDir = Arg("--datadir");
         Report = args.Contains("--report");
         if (int.TryParse(Arg("--card"), out var card)) Card = card;
+        if (int.TryParse(Arg("--tab"), out var tab)) Tab = tab;
         var size = Arg("--size")?.Split('x');
         if (size?.Length == 2 && int.TryParse(size[0], out var w) && int.TryParse(size[1], out var h)) Size = (w, h);
     }
