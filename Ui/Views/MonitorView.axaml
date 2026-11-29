@@ -60,7 +60,7 @@
             <DataGrid x:Name="TargetGrid" x:DataType="s:MonitorTarget" HeadersVisibility="Column" SelectionMode="Extended"
                       SelectionChanged="TargetGrid_SelectionChanged">
                 <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="Status" Width="130" SortMemberPath="Status">
+                    <DataGridTemplateColumn Header="Status" Width="130" SortMemberPath="Status" l:Responsive.Card="Icon">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate x:DataType="s:MonitorTarget">
                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="12,0" VerticalAlignment="Center">
@@ -71,15 +71,15 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="140" />
-                    <DataGridTextColumn Header="{l:T 'Typ'}" Binding="{Binding Type}" Width="70" />
+                    <DataGridTextColumn Header="{l:T 'Typ'}" Binding="{Binding Type}" l:Responsive.Priority="2" Width="70" />
                     <DataGridTextColumn Header="{l:T 'Ziel'}" Binding="{Binding Display}" Width="170" />
                     <DataGridTextColumn Header="{l:T 'Letztes Ergebnis'}" Binding="{Binding LastValue}" Width="260" />
                     <DataGridTextColumn Header="{l:T 'Verfügbarkeit'}" Binding="{Binding Availability}" Width="115" />
-                    <DataGridTextColumn Header="{l:T 'Geprüft'}" Binding="{Binding LastCheck}" Width="90" />
-                    <DataGridTextColumn Header="{l:T 'Seit'}" Binding="{Binding Since}" Width="110" />
+                    <DataGridTextColumn Header="{l:T 'Geprüft'}" Binding="{Binding LastCheck}" l:Responsive.Priority="2" Width="90" />
+                    <DataGridTextColumn Header="{l:T 'Seit'}" Binding="{Binding Since}" l:Responsive.Priority="1" Width="110" />
                 </DataGrid.Columns>
             </DataGrid>
-            <Border Grid.Column="2" Classes="Card" Margin="0" Padding="8">
+            <Border Grid.Column="2" Classes="Card" Margin="0" Padding="8" MinHeight="200">
                 <c:LineChart x:Name="Chart" MaxPoints="120" />
             </Border>
         </Grid>

@@ -52,11 +52,11 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="{l:T 'Resolver'}" Binding="{Binding Name}" Width="150" IsReadOnly="True" />
-                <DataGridTextColumn Header="{l:T 'Adresse'}" Binding="{Binding Address}" Width="175" IsReadOnly="True" />
+                <DataGridTextColumn Header="{l:T 'Adresse'}" Binding="{Binding Address}" Width="175" l:Responsive.Priority="1" IsReadOnly="True" />
                 <DataGridTextColumn Header="{l:T 'Ø ms'}" Binding="{Binding AvgText}" Width="80" IsReadOnly="True" />
-                <DataGridTextColumn Header="Min" Binding="{Binding MinText}" Width="70" IsReadOnly="True" />
-                <DataGridTextColumn Header="Max" Binding="{Binding MaxText}" Width="70" IsReadOnly="True" />
-                <DataGridTextColumn Header="TTL" Binding="{Binding Ttl}" Width="80" IsReadOnly="True" />
+                <DataGridTextColumn Header="Min" Binding="{Binding MinText}" Width="70" l:Responsive.Priority="3" IsReadOnly="True" />
+                <DataGridTextColumn Header="Max" Binding="{Binding MaxText}" Width="70" l:Responsive.Priority="3" IsReadOnly="True" />
+                <DataGridTextColumn Header="TTL" Binding="{Binding Ttl}" Width="80" l:Responsive.Priority="2" IsReadOnly="True" />
                 <DataGridTemplateColumn Header="{l:T 'Ergebnis'}" Width="175">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="s:ResolverRow">

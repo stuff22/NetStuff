@@ -12,10 +12,37 @@ namespace NetStuff.Ui.Infrastructure;
 /// <item>Ebenso einzeilige Grids mit Karten nebeneinander, Text links und Knöpfen rechts, oder Fortschrittsbalken + Statuszeile.</item>
 /// <item>Eingabefelder mit fester Breite werden auf die Bildschirmbreite gekürzt.</item>
 /// <item>Tabellen: „Rest“-Spalten (Width="*") bekommen eine feste Breite, damit die Tabelle waagrecht scrollt statt zu stauchen.</item>
+/// <item>Elemente mit <c>Classes="WideOnly"</c> bzw. <c>"NarrowOnly"</c> erscheinen nur breit bzw. schmal (z. B. Tabelle ↔ Kartenliste).</item>
+/// <item>Tabellenspalten mit <c>l:Responsive.Priority</c> &gt; 0 werden ausgeblendet, wenn die Tabelle nicht mehr in die Breite passt
+/// (höhere Zahl = verschwindet zuerst); so muss man nicht waagrecht scrollen.</item>
+/// <item>Alle übrigen Tabellen werden schmal automatisch als Kartenliste gezeigt, siehe <see cref="TableCards"/>.</item>
 /// </list>
 /// </summary>
 public static class Responsive
 {
+    /// <summary>Wichtigkeit einer Tabellenspalte: 0 = immer sichtbar, sonst wird sie bei Platzmangel ab der höchsten Zahl ausgeblendet.</summary>
+    public static readonly AttachedProperty<int> PriorityProperty =
+        AvaloniaProperty.RegisterAttached<DataGridColumn, int>("Priority", typeof(Responsive));
+
+    public static int GetPriority(DataGridColumn c) => c.GetValue(PriorityProperty);
+    public static void SetPriority(DataGridColumn c, int value) => c.SetValue(PriorityProperty, value);
+
+    /// <summary>Rolle einer Spalte in der Kartenansicht (<see cref="TableCards"/>): <c>Title</c>, <c>Icon</c> (links neben dem Titel) oder <c>Hide</c> (nur in den Details).</summary>
+    public static readonly AttachedProperty<string> CardProperty =
+        AvaloniaProperty.RegisterAttached<DataGridColumn, string>("Card", typeof(Responsive));
+
+    public static string GetCard(DataGridColumn c) => c.GetValue(CardProperty);
+    public static void SetCard(DataGridColumn c, string value) => c.SetValue(CardProperty, value);
+
+    /// <summary>Beschriftung der Doppelklick-Aktion einer Tabelle (z. B. „Erneut ausführen“) – erster Knopf in der Detailansicht der Karten.</summary>
+    public static readonly AttachedProperty<string> OpenLabelProperty =
+        AvaloniaProperty.RegisterAttached<DataGrid, string>("OpenLabel", typeof(Responsive));
+
+    public static string GetOpenLabel(DataGrid g) => g.GetValue(OpenLabelProperty);
+    public static void SetOpenLabel(DataGrid g, string value) => g.SetValue(OpenLabelProperty, value);
+
+    private static readonly ConditionalWeakTable<DataGrid, object> FitHooked = new();
+
     private sealed class SavedGrid
     {
         public List<GridLength> Columns;
@@ -31,6 +58,14 @@ public static class Responsive
     public static void Apply(Control root, bool compact, double width = 0)
     {
         if (root == null) return;
+        // Zuerst die Karten zu den Tabellen anlegen, damit sie beim Untereinander-Anordnen mitwandern
+        foreach (var dg in root.GetLogicalDescendants().OfType<DataGrid>().ToList())
+            TableCards.Apply(dg, compact);
+        foreach (var c in root.GetLogicalDescendants().OfType<Control>().ToList())
+        {
+            if (c.Classes.Contains("WideOnly")) c.IsVisible = !compact;
+            else if (c.Classes.Contains("NarrowOnly")) c.IsVisible = compact;
+        }
         foreach (var g in root.GetLogicalDescendants().OfType<Grid>().Where(ShouldStack).ToList())
             if (compact) Stack(g); else Restore(g);
         foreach (var dg in root.GetLogicalDescendants().OfType<DataGrid>().ToList())
@@ -57,7 +92,9 @@ public static class Responsive
     /// <summary>Schmale Ansicht: Braucht die Ansicht eine feste Höhe (Tabelle, Protokollfeld, Diagramm) oder darf sie so hoch wie ihr Inhalt werden?</summary>
     public static bool NeedsFixedHeight(Control root)
     {
-        var all = root.GetLogicalDescendants().OfType<Control>().ToList();
+        // Unsichtbare Teile (z. B. die Tabelle, während die Kartenliste gezeigt wird) zählen nicht
+        var all = root.GetLogicalDescendants().OfType<Control>().Where(c => c.IsVisible && c.GetLogicalAncestors().OfType<Control>().All(a => a.IsVisible)).ToList();
+        if (all.Any(c => c is Controls.CardList)) return false; // Kartenliste wächst mit der Seite
         bool hasTable = all.Any(c => c is DataGrid or ListBox || c is TextBox { AcceptsReturn: true });
         bool hasScroll = all.OfType<ScrollViewer>().Any();
         return hasTable || !hasScroll;
@@ -138,6 +175,13 @@ public static class Responsive
 
     private static void ApplyDataGrid(DataGrid dg, bool compact)
     {
+        // Spalten nach Wichtigkeit ein-/ausblenden, sobald sich die Breite der Tabelle ändert
+        if (dg.Columns.Any(c => GetPriority(c) > 0) && !FitHooked.TryGetValue(dg, out _))
+        {
+            FitHooked.Add(dg, true);
+            dg.SizeChanged += (_, _) => FitColumns(dg);
+            FitColumns(dg);
+        }
         foreach (var c in dg.Columns)
         {
             if (compact)
@@ -151,6 +195,23 @@ public static class Responsive
                 Columns.Remove(c);
                 c.Width = (DataGridLength)w;
             }
+        }
+    }
+
+    /// <summary>Blendet Spalten mit hoher Priorität-Zahl aus, bis die übrigen in die Tabellenbreite passen.</summary>
+    private static void FitColumns(DataGrid dg)
+    {
+        double available = dg.Bounds.Width - 24; // Rand + senkrechte Bildlaufleiste
+        if (available <= 0) return;
+        static double W(DataGridColumn c) => c.Width.IsAbsolute ? c.Width.Value : Math.Max(c.MinWidth, c.Width.IsStar ? 200 : c.ActualWidth);
+        var cols = dg.Columns.ToList();
+        foreach (var c in cols) c.IsVisible = true;
+        double sum = cols.Sum(W);
+        foreach (var c in cols.Where(c => GetPriority(c) > 0).OrderByDescending(GetPriority).ThenByDescending(c => cols.IndexOf(c)))
+        {
+            if (sum <= available) break;
+            c.IsVisible = false;
+            sum -= W(c);
         }
     }
 }

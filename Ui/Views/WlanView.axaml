@@ -61,8 +61,8 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="SSID" Binding="{Binding Ssid}" Width="170" />
-                <DataGridTextColumn Header="BSSID" Binding="{Binding Bssid}" Width="170" />
-                <DataGridTextColumn Header="{l:T 'Hersteller'}" Binding="{Binding Vendor}" Width="150" />
+                <DataGridTextColumn Header="BSSID" Binding="{Binding Bssid}" l:Responsive.Priority="2" Width="170" />
+                <DataGridTextColumn Header="{l:T 'Hersteller'}" Binding="{Binding Vendor}" l:Responsive.Priority="2" Width="150" />
                 <DataGridTextColumn Header="Signal" Binding="{Binding RssiText}" SortMemberPath="Rssi" Width="90" />
                 <DataGridTemplateColumn Header="{l:T 'Qualität'}" Width="100" SortMemberPath="Quality">
                     <DataGridTemplateColumn.CellTemplate>
@@ -72,11 +72,11 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="{l:T 'Kanal'}" Binding="{ReflectionBinding Channel}" Width="85" />
-                <DataGridTextColumn Header="{l:T 'Breite'}" Binding="{Binding WidthText}" SortMemberPath="Width" Width="90" />
-                <DataGridTextColumn Header="Band" Binding="{Binding Band}" Width="85" />
-                <DataGridTextColumn Header="Standard" Binding="{Binding Standard}" Width="125" />
+                <DataGridTextColumn Header="{l:T 'Breite'}" Binding="{Binding WidthText}" l:Responsive.Priority="2" SortMemberPath="Width" Width="90" />
+                <DataGridTextColumn Header="Band" Binding="{Binding Band}" l:Responsive.Priority="1" Width="85" />
+                <DataGridTextColumn Header="Standard" Binding="{Binding Standard}" l:Responsive.Priority="1" Width="125" />
                 <DataGridTextColumn Header="{l:T 'Sicherheit'}" Binding="{Binding Security}" Width="170" />
-                <DataGridTextColumn Header="{l:T 'Basisrate'}" Binding="{Binding RateText}" Width="100" />
+                <DataGridTextColumn Header="{l:T 'Basisrate'}" Binding="{Binding RateText}" l:Responsive.Priority="3" Width="100" />
                 <DataGridTextColumn Header="" Binding="{Binding ConnectedText}" Width="260" />
             </DataGrid.Columns>
         </DataGrid>

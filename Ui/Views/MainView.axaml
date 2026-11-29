@@ -19,26 +19,45 @@
             </Border>
         </SplitView.Pane>
 
-        <DockPanel>
-            <!-- Werkzeugleiste -->
-            <Border x:Name="Toolbar" DockPanel.Dock="Top" BorderBrush="{DynamicResource CardStrokeBrush}" BorderThickness="0,0,0,1" Padding="28,8,20,8">
-                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
-                    <Button x:Name="MenuButton" Content="☰" MinWidth="40" Margin="0,0,10,0" IsVisible="False" Click="Menu_Click"
-                            ToolTip.Tip="{l:T 'Werkzeuge'}" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock x:Name="ProjectLabel" Text="{l:T 'Projekt'}" Classes="Status" VerticalAlignment="Center" />
-                        <ComboBox x:Name="ProjectBox" Width="230" PlaceholderText="{l:T '(kein Projekt)'}" />
-                        <Button x:Name="ReportButton" Content="{l:T '+ Zum Bericht'}" Click="AddToReport_Click" />
-                        <Button x:Name="FavButton" Content="{l:T '★ Favorit'}" Click="Favorite_Click" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="2" x:Name="ToolbarInfo" Classes="Status" Margin="14,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <Button Grid.Column="4" x:Name="ThemeButton" Content="◐" ToolTip.Tip="{l:T 'Hell / Dunkel umschalten'}" Click="Theme_Click" MinWidth="36" />
-                </Grid>
+        <Grid>
+            <DockPanel>
+                <!-- Werkzeugleiste -->
+                <Border x:Name="Toolbar" DockPanel.Dock="Top" BorderBrush="{DynamicResource CardStrokeBrush}" BorderThickness="0,0,0,1" Padding="28,8,20,8">
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                        <Button x:Name="MenuButton" Content="☰" MinWidth="40" Margin="0,0,10,0" IsVisible="False" Click="Menu_Click"
+                                ToolTip.Tip="{l:T 'Werkzeuge'}" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock x:Name="ProjectLabel" Text="{l:T 'Projekt'}" Classes="Status" VerticalAlignment="Center" />
+                            <ComboBox x:Name="ProjectBox" Width="230" PlaceholderText="{l:T '(kein Projekt)'}" />
+                            <Button x:Name="ReportButton" Content="{l:T '+ Zum Bericht'}" Click="AddToReport_Click" />
+                            <Button x:Name="FavButton" Content="{l:T '★ Favorit'}" Click="Favorite_Click" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" x:Name="ToolbarInfo" Classes="Status" Margin="14,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="4" x:Name="ThemeButton" Content="◐" ToolTip.Tip="{l:T 'Hell / Dunkel umschalten'}" Click="Theme_Click" MinWidth="36" />
+                    </Grid>
+                </Border>
+                <!-- Schmal (iPhone): ganze Seite senkrecht scrollbar, siehe MainView.UpdatePageHeight -->
+                <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <ContentControl x:Name="Host" Margin="28,18,28,18" />
+                </ScrollViewer>
+            </DockPanel>
+            <!-- Detailansicht (Antippen einer Karte/Zeile): iPhone von unten, sonst als Dialog in der Mitte -->
+            <Border x:Name="SheetLayer" IsVisible="False" Background="#66000000" PointerPressed="SheetBackdrop_Pressed">
+                <Border x:Name="SheetCard" Classes="Card" Margin="0" Padding="0" MaxWidth="560" MaxHeight="640"
+                        VerticalAlignment="Center" HorizontalAlignment="Stretch" CornerRadius="12"
+                        PointerPressed="SheetCard_Pressed">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="18,14,10,6">
+                            <TextBlock x:Name="SheetTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="✕" MinWidth="36" Click="SheetClose_Click" ToolTip.Tip="{l:T 'Schließen'}" />
+                        </Grid>
+                        <WrapPanel x:Name="SheetActions" DockPanel.Dock="Bottom" Margin="16,8,16,14" />
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="SheetRows" Margin="18,0,18,4" />
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
             </Border>
-            <!-- Schmal (iPhone): ganze Seite senkrecht scrollbar, siehe MainView.UpdatePageHeight -->
-            <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
-                <ContentControl x:Name="Host" Margin="28,18,28,18" />
-            </ScrollViewer>
-        </DockPanel>
+        </Grid>
     </SplitView>
 </UserControl>

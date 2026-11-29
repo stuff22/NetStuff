@@ -52,6 +52,10 @@ public class ToolView : UserControl
     protected void Navigate(string key, string parameter = null, bool run = false) =>
         this.FindAncestorOfType<MainView>()?.Open(key, parameter, run);
 
+    /// <summary>Detailansicht zu einem Eintrag (Werte markierbar, Aktionen als Knöpfe) – siehe MainView.ShowSheet.</summary>
+    protected void ShowDetails(string title, IEnumerable<(string Name, string Value)> rows, params (string Label, Action Run)[] actions) =>
+        this.FindAncestorOfType<MainView>()?.ShowSheet(title, rows, actions);
+
     protected async void CopyText(string text)
     {
         if (string.IsNullOrEmpty(text)) return;

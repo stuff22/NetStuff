@@ -27,6 +27,8 @@ public partial class NetScanView : ToolView
     {
         InitializeComponent();
         HostGrid.ItemsSource = _hosts;
+        HostCards.ItemsSource = _hosts;
+        HostCards.ItemTapped += item => { if (item is ScanHost h) ShowHost(h); };
         RangeBox.Text = NetUtil.DefaultScanRange();
         var cfg = AppSettings.Current;
         RouterBox.IsChecked = cfg.ScanQueryRouter;
@@ -143,7 +145,52 @@ public partial class NetScanView : ToolView
 
     private void HostGrid_DoubleTapped(object sender, TappedEventArgs e)
     {
-        if (Selected != null) Navigate("portscan", Selected.Ip);
+        if (Selected != null) ShowHost(Selected);
+    }
+
+    private void Details_Click(object sender, RoutedEventArgs e) { if (Selected != null) ShowHost(Selected); }
+
+    /// <summary>Alle Angaben zu einem Gerät und was man damit tun kann (ersetzt auf dem iPhone das Kontextmenü).</summary>
+    private void ShowHost(ScanHost h)
+    {
+        var rows = new List<(string, string)>
+        {
+            (L.T("IP-Adresse"), h.Ip + (h.IsSelf ? L.T(" (dieses Gerät)") : h.IsGateway ? L.T(" (Gateway)") : "")),
+            ("Hostname", h.Hostname),
+            (L.T("Typ"), h.Type),
+            (L.T("MAC-Adresse"), h.Mac == "" ? "" : h.Mac + (h.MacSource != "" ? L.F(" (über {0})", h.MacSource) : "")),
+            (L.T("Hersteller"), h.Vendor),
+            (L.T("Modell"), h.Model),
+            (L.T("Seriennummer"), h.Serial),
+            ("Firmware", h.Firmware),
+            ("Ping", h.Ping.HasValue ? h.PingText : ""),
+            (L.T("Offene Ports"), h.Ports),
+            ("NetBIOS", string.Join(" · ", new[] { h.NetBiosName, h.Workgroup }.Where(x => x != ""))),
+            (L.T("Name im Router"), h.RouterName),
+            ("UPnP", h.Ssdp?.Summary ?? ""),
+            ("mDNS", string.Join(", ", h.MdnsServices)),
+        };
+        var actions = new List<(string, Action)>
+        {
+            (L.T("Port-Scan"), () => Navigate("portscan", h.Ip)),
+            ("Ping", () => Navigate("ping", h.Ip)),
+        };
+        bool http = h.OpenPorts.Contains(80) || h.OpenPorts.Contains(8080), https = h.OpenPorts.Contains(443) || h.OpenPorts.Contains(8443);
+        if (http || !https) actions.Add((L.T("Im Browser (http)"), () => NetUtil.OpenUrl("http://" + h.Ip + (h.OpenPorts.Contains(80) || !h.OpenPorts.Contains(8080) ? "" : ":8080"))));
+        if (https) actions.Add((L.T("Im Browser (https)"), () => NetUtil.OpenUrl("https://" + h.Ip + (h.OpenPorts.Contains(443) ? "" : ":8443"))));
+        actions.Add(("SNMP", () => Navigate("snmp", h.Ip)));
+        if (h.Mac != "")
+        {
+            actions.Add((L.T("Wake-on-LAN anlegen"), () =>
+            {
+                var name = string.IsNullOrEmpty(h.Hostname) ? h.Ip : h.Hostname.Split('.')[0];
+                var bc = WakeOnLan.SubnetBroadcastFor(h.SortKey)?.ToString() ?? "255.255.255.255";
+                Navigate("wol", WolView.Parameter(h.Mac, name, bc));
+            }));
+            actions.Add((L.T("MAC kopieren"), () => CopyText(h.Mac)));
+        }
+        actions.Add((L.T("IP kopieren"), () => CopyText(h.Ip)));
+        ShowDetails(string.IsNullOrEmpty(h.Hostname) ? h.Ip : $"{h.Hostname} · {h.Ip}", rows, actions.ToArray());
     }
 
     private void PortScan_Click(object sender, RoutedEventArgs e) { if (Selected != null) Navigate("portscan", Selected.Ip); }

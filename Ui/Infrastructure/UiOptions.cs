@@ -19,6 +19,9 @@ public static class UiOptions
     /// <summary>Fenstergröße für Tests, z. B. „390x844“ (iPhone-Ansicht am Desktop).</summary>
     public static (int W, int H)? Size { get; private set; }
 
+    /// <summary>Test der Kartenansicht: öffnet kurz vor dem Screenshot die Details der N-ten Karte (0 = erste), z. B. „--card 0“.</summary>
+    public static int? Card { get; private set; }
+
     public static void Parse(string[] args)
     {
         string Arg(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
@@ -30,6 +33,7 @@ public static class UiOptions
         Lang = Arg("--lang");
         DataDir = Arg("--datadir");
         Report = args.Contains("--report");
+        if (int.TryParse(Arg("--card"), out var card)) Card = card;
         var size = Arg("--size")?.Split('x');
         if (size?.Length == 2 && int.TryParse(size[0], out var w) && int.TryParse(size[1], out var h)) Size = (w, h);
     }

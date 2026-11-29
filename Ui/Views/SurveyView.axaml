@@ -43,15 +43,15 @@
                 <DataGridTextColumn Header="{l:T 'Raum'}" Binding="{Binding Room}" Width="150" />
                 <DataGridTextColumn Header="{l:T 'Bewertung'}" Binding="{Binding Rating}" Width="105" />
                 <DataGridTextColumn Header="Signal" Binding="{Binding RssiText}" Width="90" />
-                <DataGridTextColumn Header="SSID" Binding="{Binding Ssid}" Width="130" />
-                <DataGridTextColumn Header="{l:T 'Access Point (BSSID)'}" Binding="{Binding Bssid}" Width="175" />
-                <DataGridTextColumn Header="{l:T 'Kanal / Band'}" Binding="{Binding Channel}" Width="185" />
-                <DataGridTextColumn Header="{l:T 'Datenrate'}" Binding="{Binding Rate}" Width="185" />
-                <DataGridTextColumn Header="{l:T 'Ping GW'}" Binding="{Binding Ping}" Width="95" />
-                <DataGridTextColumn Header="{l:T 'Durchsatz'}" Binding="{Binding Speed}" Width="110" />
-                <DataGridTextColumn Header="{l:T 'APs gleiche SSID'}" Binding="{Binding SameSsid}" Width="140" />
-                <DataGridTextColumn Header="{l:T 'Zeit'}" Binding="{Binding Time}" Width="70" />
-                <DataGridTextColumn Header="{l:T 'Notiz'}" Binding="{Binding Note}" Width="260" />
+                <DataGridTextColumn Header="SSID" Binding="{Binding Ssid}" l:Responsive.Priority="1" Width="130" />
+                <DataGridTextColumn Header="{l:T 'Access Point (BSSID)'}" Binding="{Binding Bssid}" l:Responsive.Priority="3" Width="175" />
+                <DataGridTextColumn Header="{l:T 'Kanal / Band'}" Binding="{Binding Channel}" l:Responsive.Priority="1" Width="185" />
+                <DataGridTextColumn Header="{l:T 'Datenrate'}" Binding="{Binding Rate}" l:Responsive.Priority="2" Width="185" />
+                <DataGridTextColumn Header="{l:T 'Ping GW'}" Binding="{Binding Ping}" l:Responsive.Priority="2" Width="95" />
+                <DataGridTextColumn Header="{l:T 'Durchsatz'}" Binding="{Binding Speed}" l:Responsive.Priority="1" Width="110" />
+                <DataGridTextColumn Header="{l:T 'APs gleiche SSID'}" Binding="{Binding SameSsid}" l:Responsive.Priority="3" Width="140" />
+                <DataGridTextColumn Header="{l:T 'Zeit'}" Binding="{Binding Time}" l:Responsive.Priority="3" Width="70" />
+                <DataGridTextColumn Header="{l:T 'Notiz'}" Binding="{Binding Note}" l:Responsive.Priority="2" Width="260" />
             </DataGrid.Columns>
         </DataGrid>
 

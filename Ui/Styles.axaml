@@ -35,6 +35,11 @@
         <Setter Property="Padding" Value="16" />
         <Setter Property="Margin" Value="0,0,0,12" />
     </Style>
+    <!-- Ausgewählte Karte (Kartenliste statt Tabelle auf schmalen Bildschirmen) -->
+    <Style Selector="Border.Card.Selected">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
     <Style Selector="Button">
         <Setter Property="MinWidth" Value="90" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />

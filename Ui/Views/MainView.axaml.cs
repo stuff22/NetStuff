@@ -46,6 +46,10 @@ public partial class MainView : UserControl
         AddHandler(Button.ClickEvent, OnAnyButtonClick, RoutingStrategies.Bubble, handledEventsToo: true);
 
         Open(Tools.Find(UiOptions.Page ?? "")?.Key ?? "dashboard", UiOptions.Param, UiOptions.Run);
+        if (UiOptions.Card is int card)
+            Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+                CurrentView?.GetVisualDescendants().OfType<Controls.CardList>().FirstOrDefault(c => c.IsEffectivelyVisible)?.Tap(card),
+                TimeSpan.FromSeconds(Math.Max(1, UiOptions.SnapDelay - 2)));
     }
 
     private ToolView CurrentView => Host.Content as ToolView;
@@ -153,6 +157,57 @@ public partial class MainView : UserControl
     }
 
     private void Menu_Click(object sender, RoutedEventArgs e) => Split.IsPaneOpen = !Split.IsPaneOpen;
+
+    /* ------------------------------------------------------------------ Detailansicht */
+
+    /// <summary>
+    /// Zeigt Details zu einem Eintrag (Name/Wert, markierbar) mit Aktionsknöpfen. Schmal: Blatt am unteren Rand über die volle Breite,
+    /// breit: Dialog in der Mitte. Schließen über ✕, Antippen außerhalb oder Esc.
+    /// </summary>
+    public void ShowSheet(string title, IEnumerable<(string Name, string Value)> rows, IEnumerable<(string Label, Action Run)> actions) =>
+        ShowSheet(title, rows.Select(r => (r.Name, (object)r.Value)), actions);
+
+    /// <summary>Wie oben; ein Wert darf auch ein Steuerelement sein (z. B. Statuspunkt oder Balken aus einer Tabellenzelle).</summary>
+    public void ShowSheet(string title, IEnumerable<(string Name, object Value)> rows, IEnumerable<(string Label, Action Run)> actions)
+    {
+        SheetTitle.Text = title;
+        SheetRows.Children.Clear();
+        foreach (var (name, value) in rows.Where(r => r.Value is Control || !string.IsNullOrWhiteSpace(r.Value as string)))
+        {
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions(_compact ? "*" : "150,*"), Margin = new Thickness(0, 4) };
+            g.Children.Add(new TextBlock { Text = name, Classes = { "Status" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+            var v = value as Control ?? new SelectableTextBlock { Text = (string)value, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            if (_compact) { g.RowDefinitions = new RowDefinitions("Auto,Auto"); Grid.SetRow(v, 1); }
+            else Grid.SetColumn(v, 1);
+            g.Children.Add(v);
+            SheetRows.Children.Add(g);
+        }
+        SheetActions.Children.Clear();
+        foreach (var (label, run) in actions)
+        {
+            var b = new Button { Content = label, Margin = new Thickness(0, 0, 8, 8) };
+            b.Click += (_, _) => { CloseSheet(); run(); };
+            SheetActions.Children.Add(b);
+        }
+        SheetCard.VerticalAlignment = _compact ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        SheetCard.MaxWidth = _compact ? double.PositiveInfinity : 560;
+        SheetCard.MaxHeight = Math.Max(300, Bounds.Height * (_compact ? 0.85 : 0.8));
+        SheetCard.CornerRadius = _compact ? new CornerRadius(14, 14, 0, 0) : new CornerRadius(12);
+        SheetCard.Margin = _compact ? new Thickness(0) : new Thickness(24);
+        SheetLayer.IsVisible = true;
+    }
+
+    public void CloseSheet() => SheetLayer.IsVisible = false;
+
+    private void SheetClose_Click(object sender, RoutedEventArgs e) => CloseSheet();
+    private void SheetBackdrop_Pressed(object sender, Avalonia.Input.PointerPressedEventArgs e) => CloseSheet();
+    private void SheetCard_Pressed(object sender, Avalonia.Input.PointerPressedEventArgs e) => e.Handled = true; // Klick in die Karte schließt nicht
+
+    protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key == Avalonia.Input.Key.Escape && SheetLayer.IsVisible) { CloseSheet(); e.Handled = true; return; }
+        base.OnKeyDown(e);
+    }
 
     /* ------------------------------------------------------------------ Werkzeugleiste */
 

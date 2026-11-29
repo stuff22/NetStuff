@@ -1748,5 +1748,19 @@
   "{0} Einträge in {1} Bereichen": "{0} entries in {1} sections",
   "JPEG-Datei ist beschädigt.": "JPEG file is damaged.",
   "PNG-Datei ist beschädigt.": "PNG file is damaged.",
-  "WebP-Datei ist beschädigt.": "WebP file is damaged."
+  "WebP-Datei ist beschädigt.": "WebP file is damaged.",
+  "Im Browser (http)": "Open in browser (http)",
+  "Im Browser (https)": "Open in browser (https)",
+  " (über {0})": " (via {0})",
+  "Schließen": "Close",
+  "Öffnen": "Open",
+  "Live-Traffic": "Live traffic",
+  " (dieses Gerät)": " (this device)",
+  " (Gateway)": " (gateway)",
+  "Wake-on-LAN anlegen": "Add to Wake-on-LAN",
+  "Details …": "Details …",
+  "Details": "Details",
+  "Weitere {0} anzeigen": "Show {0} more",
+  " (von {0})": " (of {0})",
+  "Name im Router": "Name in router"
 }

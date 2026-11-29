@@ -46,7 +46,7 @@
                     <DataGridTextColumn Header="{l:T 'Provider / AS'}" Binding="{Binding Isp}" Width="220" />
                 </DataGrid.Columns>
             </DataGrid>
-            <Border Grid.Column="2" Classes="Card" Margin="0" Padding="0" ClipToBounds="True">
+            <Border Grid.Column="2" Classes="Card" Margin="0" Padding="0" ClipToBounds="True" MinHeight="260">
                 <c:WorldMap x:Name="Map" />
             </Border>
         </Grid>

@@ -133,7 +133,7 @@
                     <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
                     <DataGridTextColumn Header="{l:T 'Typ'}" Binding="{Binding Kind}" Width="95" />
                     <DataGridTextColumn Header="{l:T 'Größe'}" Binding="{Binding Size}" Width="90" />
-                    <DataGridTextColumn Header="URL" Binding="{Binding Url}" Width="2*" MinWidth="200" />
+                    <DataGridTextColumn Header="URL" Binding="{Binding Url}" l:Responsive.Card="Title" Width="2*" MinWidth="200" />
                     <DataGridTextColumn Header="{l:T 'Lokale Datei / Hinweis'}" Binding="{Binding LocalFile}" Width="*" MinWidth="160" />
                 </DataGrid.Columns>
             </DataGrid>
