@@ -166,7 +166,22 @@ public static class CoreSelfTest
                 var dups = await DiskAnalyzer.FindDuplicatesAsync(root, 1024, null, CancellationToken.None);
                 if (dups.Count != 1 || dups[0].Files.Count != 2 || dups[0].Wasted != data.Length)
                     throw new Exception($"Duplikate: {dups.Count} Gruppen " + string.Join(" | ", dups.Select(g => g.PathsText)));
-                return $"{root.SizeText} in {root.Files} Dateien · {report.Hints.Count} Hinweise · 1 Duplikat ({dups[0].WastedText})";
+                var dupText = dups[0].WastedText;
+
+                // Löschen planen: Scan-Wurzel nie, Inhalt gewählter Ordner nur einmal, bei Duplikaten bleibt die erste Datei
+                var fotos = root.Items.First(n => n.Name == "Fotos");
+                var plan = DiskCleaner.Plan(new[] { root, fotos, fotos.Items[0], fotos.Items[0].Items[0] });
+                if (plan.Items.Count != 1 || plan.Items[0] != fotos || plan.Files != 1 || plan.Folders != 2) throw new Exception("Löschplan falsch");
+                var dplan = DiskCleaner.PlanDuplicates(dups);
+                if (dplan.Items.Count != 1 || dplan.Items[0] == dups[0].Files[0]) throw new Exception("Duplikat-Plan falsch");
+                // Löschen nachbilden (ohne Papierkorb) und Baum bereinigen
+                File.Delete(dplan.Items[0].FullPath);
+                var result = new DeleteResult();
+                result.Deleted.Add(dplan.Items[0]);
+                DiskCleaner.ApplyToTree(result, dups);
+                if (root.Size != expected - data.Length || root.Files != 5 || dups.Count != 0 || !dplan.Items[0].IsRemoved)
+                    throw new Exception($"Baum nach dem Löschen: {root.Size} B, {root.Files} Dateien, {dups.Count} Gruppen");
+                return $"{root.SizeText} in {root.Files} Dateien · {report.Hints.Count} Hinweise · 1 Duplikat ({dupText}) · Löschplan ok";
             }
             finally
             {
@@ -272,6 +287,12 @@ public static class CoreSelfTest
                 if (codeCache?.Safety != CleanupSafety.Review) throw new Exception("Projekt/Cache: " + codeCache?.Safety);
                 var dmg = sugg.FirstOrDefault(s => s.Name == "Setup-1.4.2.dmg");
                 if (dmg?.Safety != CleanupSafety.Review) throw new Exception("Installer: " + dmg?.Safety);
+                // Löschen aus den Reitern: „Behalten“ und „Nicht löschen“ werden nie zum Löschen übergeben
+                var rows = new List<object>(angebot.Files) { cache, new CleanupSuggestion { Node = cache.Node, Safety = CleanupSafety.Keep } };
+                var del = DiskCleanup.DeletableNodes(rows, out int skipped);
+                if (skipped != 2 || del.Count != 3 || del.Contains(angebot.Keeper.Node)) throw new Exception($"Löschauswahl: {del.Count} löschbar, {skipped} übersprungen");
+                var plan = DiskCleaner.Plan(del);
+                if (plan.IsEmpty) throw new Exception("Löschplan leer");
                 return $"{groups.Count} Gruppen · {DiskAnalyzer.FormatSize(groups.Sum(g => g.Reclaimable))} frei · {sugg.Count} Löschvorschläge";
             }
             finally

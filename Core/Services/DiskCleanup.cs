@@ -650,6 +650,36 @@ public static class DiskCleanup
     }
 
     /// <summary>Zusammenfassung der Versionssuche für den Bericht.</summary>
+    /// <summary>
+    /// Löschbare Einträge aus markierten Zeilen (Ordner, Vorschläge, Versionen). „Nicht löschen“ und die zu behaltende
+    /// Version werden übersprungen – <paramref name="skipped"/> zählt sie für den Hinweis.
+    /// </summary>
+    public static List<DiskNode> DeletableNodes(IEnumerable<object> items, out int skipped)
+    {
+        var list = new List<DiskNode>();
+        skipped = 0;
+        foreach (var item in items)
+        {
+            var node = item switch
+            {
+                DiskNode n => n,
+                CleanupSuggestion s when s.Safety != CleanupSafety.Keep => s.Node,
+                VersionFile v when !v.Keep => v.Node,
+                _ => null,
+            };
+            if (node != null) list.Add(node);
+            else if (item is CleanupSuggestion or VersionFile) skipped++;
+        }
+        return list;
+    }
+
+    /// <summary>Nach dem Löschen: gelöschte Dateien entfernen, Gruppen mit nur noch einer Datei auflösen.</summary>
+    public static List<VersionGroup> WithoutRemoved(List<VersionGroup> groups)
+    {
+        foreach (var g in groups) g.Files.RemoveAll(f => f.Node == null || f.Node.IsRemoved);
+        return groups.Where(g => g.Files.Count > 1).ToList();
+    }
+
     public static CheckSection VersionSummary(List<VersionGroup> groups)
     {
         if (groups.Count == 0) return new CheckSection("Mehrere Versionen", new[] { new CheckItem("", "Keine Dateien mit mehreren Versionen gefunden.", Level.Ok) });

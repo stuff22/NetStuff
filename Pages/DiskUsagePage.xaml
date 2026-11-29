@@ -7,6 +7,14 @@
         <ContextMenu x:Key="RowMenu">
             <MenuItem Header="Im Explorer zeigen" Click="Reveal_Click" />
             <MenuItem Header="Pfad kopieren" Click="CopyPath_Click" />
+            <Separator />
+            <MenuItem Header="In den Papierkorb verschieben …" Click="Delete_Click" InputGestureText="Entf" />
+        </ContextMenu>
+        <ContextMenu x:Key="DupMenu">
+            <MenuItem Header="Im Explorer zeigen" Click="Reveal_Click" />
+            <MenuItem Header="Pfade kopieren" Click="CopyPath_Click" />
+            <Separator />
+            <MenuItem Header="Duplikate löschen (erste Datei behalten) …" Click="DeleteDup_Click" InputGestureText="Entf" />
         </ContextMenu>
         <DataTemplate x:Key="PercentCell">
             <Grid Margin="4,0">
@@ -84,10 +92,10 @@
                             <TextBlock x:Name="CleanupSummary" VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="SemiBold" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Net-Stuff löscht nichts selbst – nur Vorschläge. Gefahrlos: wird neu erzeugt oder ist sicher überflüssig. Prüfen: wahrscheinlich überflüssig, vorher ansehen. Nicht löschen: Systemordner, Programme, Mediatheken oder vom System verwaltet – dafür steht der richtige Weg in der Begründung." />
+                                   Text="Löschen nur nach Rückfrage, lokal in den Papierkorb (Entf bzw. Rechtsklick). Gefahrlos: wird neu erzeugt oder ist sicher überflüssig. Prüfen: wahrscheinlich überflüssig, vorher ansehen. Nicht löschen: Systemordner, Programme, Mediatheken oder vom System verwaltet – dafür steht der richtige Weg in der Begründung." />
                     </StackPanel>
                     <DataGrid x:Name="CleanupGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                              EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}">
+                              EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}" SelectionMode="Extended" PreviewKeyDown="Grid_KeyDown">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Header="Empfehlung" SortMemberPath="SafetyOrder" Width="135">
                                 <DataGridTemplateColumn.CellTemplate>
@@ -124,7 +132,7 @@
                         <ColumnDefinition Width="6" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TreeView x:Name="FolderTree" SelectedItemChanged="FolderTree_SelectedItemChanged"
+                    <TreeView x:Name="FolderTree" SelectedItemChanged="FolderTree_SelectedItemChanged" PreviewKeyDown="Tree_KeyDown"
                               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                         <TreeView.ItemContainerStyle>
                             <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
@@ -150,12 +158,13 @@
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                 <ui:Button Content="Nach oben" Click="Up_Click" Height="30" />
                                 <ui:Button Content="Im Explorer zeigen" Click="RevealCurrent_Click" Height="30" Margin="6,0,0,0" />
+                                <ui:Button Content="In den Papierkorb …" Click="DeleteSelected_Click" Height="30" Margin="6,0,0,0" ToolTip="Markierte Einträge löschen (Entf). Mehrere mit Strg/Umschalt markieren." />
                             </StackPanel>
                             <TextBlock x:Name="CurrentPathText" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                         <DataGrid x:Name="ContentGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                                   EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                                  MouseDoubleClick="ContentGrid_DoubleClick" ContextMenu="{StaticResource RowMenu}">
+                                  MouseDoubleClick="ContentGrid_DoubleClick" ContextMenu="{StaticResource RowMenu}" SelectionMode="Extended" PreviewKeyDown="Grid_KeyDown">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="" Binding="{Binding Icon}" Width="34" />
                                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*" MinWidth="180" />
@@ -173,7 +182,7 @@
             <!-- Größte Dateien -->
             <TabItem Header="Größte Dateien">
                 <DataGrid x:Name="LargestGrid" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                          EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}">
+                          EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}" SelectionMode="Extended" PreviewKeyDown="Grid_KeyDown">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Größe" Binding="{Binding SizeText}" SortMemberPath="Size" Width="95" />
                         <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="180" />
@@ -213,7 +222,7 @@
                         <TextBlock x:Name="OldSummary" VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="SemiBold" />
                     </StackPanel>
                     <DataGrid x:Name="OldGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                              EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}">
+                              EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}" SelectionMode="Extended" PreviewKeyDown="Grid_KeyDown">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Größe" Binding="{Binding SizeText}" SortMemberPath="Size" Width="95" />
                             <DataGridTextColumn Header="Geändert" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="95" />
@@ -237,13 +246,15 @@
                                 <ComboBoxItem Content="100 MB" Tag="104857600" />
                             </ComboBox>
                             <ui:Button x:Name="DupButton" Content="Duplikate suchen" Margin="8,0,0,0" Height="34" Click="Dup_Click" />
+                            <ui:Button x:Name="DupDeleteButton" Content="Markierte bereinigen …" Margin="8,0,0,0" Height="34" IsEnabled="False" Click="DeleteDupSelected_Click"
+                                       ToolTip="Löscht in den markierten Gruppen alle Kopien – die erste Datei jeder Gruppe bleibt erhalten." />
                             <TextBlock x:Name="DupStatus" VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="SemiBold" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
                                    Text="Vergleicht den Inhalt (SHA-256), nicht nur Name und Größe. Dateien gleicher Größe werden dafür gelesen – auf Netzlaufwerken kann das dauern. Nur-Cloud-Dateien werden übersprungen." />
                     </StackPanel>
                     <DataGrid x:Name="DupGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                              EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}">
+                              EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource DupMenu}" SelectionMode="Extended" PreviewKeyDown="Grid_KeyDown">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Verschwendet" Binding="{Binding WastedText}" SortMemberPath="Wasted" Width="110" />
                             <DataGridTextColumn Header="Je Datei" Binding="{Binding SizeText}" SortMemberPath="Size" Width="90" />
@@ -267,7 +278,7 @@
                                    Text="Findet im selben Ordner mehrere Versionen einer Datei: Versionsnummern (v2, 1.5.0), Datum im Namen, „final“/„neu“/„alt“ und Kopien („(1)“, „Kopie“). Die neueste wird zum Behalten vorgeschlagen, die übrigen werden mit ihr verglichen – bei gleicher Größe auch der Inhalt (SHA-256). Bei Fotos, Videos und Musik zählen nur Kopien." />
                     </StackPanel>
                     <DataGrid x:Name="VersionGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
-                              MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}">
+                              MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}" SelectionMode="Extended" PreviewKeyDown="Grid_KeyDown">
                         <DataGrid.GroupStyle>
                             <GroupStyle>
                                 <GroupStyle.HeaderTemplate>

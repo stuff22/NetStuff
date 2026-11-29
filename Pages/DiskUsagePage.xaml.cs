@@ -20,6 +20,8 @@ public partial class DiskUsagePage : ToolPage
     private DiskNode _root, _current;
     private DiskReport _report;
     private List<CleanupSuggestion> _suggestions = new();
+    private List<VersionGroup> _versions;
+    private List<DuplicateGroup> _dups;
     private string _text = "";
 
     public DiskUsagePage()
@@ -112,6 +114,7 @@ public partial class DiskUsagePage : ToolPage
         StartButton.IsEnabled = !busy;
         StopButton.IsEnabled = busy;
         DupButton.IsEnabled = VersionButton.IsEnabled = !busy && _root != null;
+        DupDeleteButton.IsEnabled = !busy && _dups is { Count: > 0 };
         CopyButton.IsEnabled = CsvButton.IsEnabled = !busy && _root != null;
         Tabs.IsEnabled = !busy && _root != null;
         Progress.IsIndeterminate = busy;
@@ -148,12 +151,15 @@ public partial class DiskUsagePage : ToolPage
         LargestGrid.ItemsSource = _report.LargestFiles;
         TypesGrid.ItemsSource = _report.Types;
         ShowOld(old);
+        _dups = null;
         DupGrid.ItemsSource = null;
         DupStatus.Text = "";
         VersionGrid.ItemsSource = null;
         VersionStatus.Text = "";
+        _versions = null;
         _suggestions = DiskCleanup.Suggestions(_report);
         ShowSuggestions();
+        DupDeleteButton.IsEnabled = false;
         Tabs.SelectedIndex = 0;
     }
 
@@ -272,6 +278,20 @@ public partial class DiskUsagePage : ToolPage
             Versions_Click(null, null);
     }
 
+    private void ShowVersions()
+    {
+        var groups = _versions ?? new List<VersionGroup>();
+        var view = new ListCollectionView(groups.SelectMany(g => g.Files).ToList());
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(VersionFile.GroupLabel)));
+        VersionGrid.ItemsSource = view;
+        var files = groups.SelectMany(g => g.Files).Where(f => !f.Keep).ToList();
+        VersionStatus.Text = groups.Count == 0
+            ? L.T("Keine Dateien mit mehreren Versionen gefunden.")
+            : L.F("{0:N0} Gruppen · identische Kopien {1} · ältere Versionen {2}", groups.Count,
+                DiskAnalyzer.FormatSize(files.Where(f => f.Safety == CleanupSafety.Safe).Sum(f => f.Size)),
+                DiskAnalyzer.FormatSize(files.Where(f => f.Safety == CleanupSafety.Review).Sum(f => f.Size)));
+    }
+
     private async void Versions_Click(object sender, RoutedEventArgs e)
     {
         if (_root == null || _cts != null) return;
@@ -292,15 +312,8 @@ public partial class DiskUsagePage : ToolPage
         try
         {
             var groups = await DiskCleanup.FindVersionsAsync(_root, progress, _cts.Token);
-            var view = new ListCollectionView(groups.SelectMany(g => g.Files).ToList());
-            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(VersionFile.GroupLabel)));
-            VersionGrid.ItemsSource = view;
-            var files = groups.SelectMany(g => g.Files).Where(f => !f.Keep).ToList();
-            VersionStatus.Text = groups.Count == 0
-                ? L.T("Keine Dateien mit mehreren Versionen gefunden.")
-                : L.F("{0:N0} Gruppen · identische Kopien {1} · ältere Versionen {2}", groups.Count,
-                    DiskAnalyzer.FormatSize(files.Where(f => f.Safety == CleanupSafety.Safe).Sum(f => f.Size)),
-                    DiskAnalyzer.FormatSize(files.Where(f => f.Safety == CleanupSafety.Review).Sum(f => f.Size)));
+            _versions = groups;
+            ShowVersions();
             _text += DiskCleanup.VersionSummary(groups).ToText();
         }
         catch (OperationCanceledException) { VersionStatus.Text = L.T("Abgebrochen"); }
@@ -339,12 +352,9 @@ public partial class DiskUsagePage : ToolPage
         try
         {
             var groups = await DiskAnalyzer.FindDuplicatesAsync(_root, min, progress, _cts.Token);
-            DupGrid.ItemsSource = groups;
-            DupStatus.Text = groups.Count == 0
-                ? L.T("Keine Duplikate gefunden.")
-                : L.F("{0:N0} Gruppen · {1} verschwendet", groups.Count, DiskAnalyzer.FormatSize(groups.Sum(g => g.Wasted)));
-            if (groups.Count > 0)
-                _text += new CheckSection("Duplikate", groups.Take(30).Select(g => new CheckItem(g.Name, $"{g.CountText} × {g.SizeText} → {g.WastedText}\n{g.PathsText}"))).ToText();
+            _dups = groups;
+            ShowDups();
+            _text += DupText();
         }
         catch (OperationCanceledException) { DupStatus.Text = L.T("Abgebrochen"); }
         catch (Exception ex) { DupStatus.Text = L.T("Fehler: ") + NetUtil.ErrorText(ex); }
@@ -352,9 +362,140 @@ public partial class DiskUsagePage : ToolPage
         {
             _cts = null;
             StartButton.IsEnabled = DupButton.IsEnabled = VersionButton.IsEnabled = true;
+            DupDeleteButton.IsEnabled = _dups is { Count: > 0 };
             StopButton.IsEnabled = false;
             Progress.Value = 0;
         }
+    }
+
+    private void ShowDups()
+    {
+        DupGrid.ItemsSource = null;
+        DupGrid.ItemsSource = _dups;
+        DupDeleteButton.IsEnabled = _dups is { Count: > 0 };
+        DupStatus.Text = _dups == null ? "" : _dups.Count == 0
+            ? L.T("Keine Duplikate gefunden.")
+            : L.F("{0:N0} Gruppen · {1} verschwendet", _dups.Count, DiskAnalyzer.FormatSize(_dups.Sum(g => g.Wasted)));
+    }
+
+    private string DupText() => _dups is { Count: > 0 }
+        ? new CheckSection("Duplikate", _dups.Take(30).Select(g => new CheckItem(g.Name, $"{g.CountText} × {g.SizeText} → {g.WastedText}\n{g.PathsText}"))).ToText()
+        : "";
+
+    /* ------------------------------------------------------------ Löschen */
+
+    private static List<object> MenuTargets(object sender)
+    {
+        var target = ((sender as MenuItem)?.Parent as ContextMenu)?.PlacementTarget;
+        return target switch
+        {
+            DataGrid g => g.SelectedItems.Cast<object>().ToList(),
+            TreeViewItem t => new List<object> { t.DataContext },
+            _ => new List<object>(),
+        };
+    }
+
+    private void Delete_Click(object sender, RoutedEventArgs e) => DeleteRows(MenuTargets(sender));
+
+    /// <summary>Ordner, Vorschläge oder Versionen löschen – „Nicht löschen“ und die zu behaltende Version bleiben unangetastet.</summary>
+    private void DeleteRows(IEnumerable<object> rows)
+    {
+        var nodes = DiskCleanup.DeletableNodes(rows, out int skipped);
+        if (nodes.Count == 0 && skipped > 0)
+        {
+            StatusText.Text = L.T("Als „Nicht löschen“ bzw. „Behalten“ eingestuft – wird hier nicht gelöscht. Wenn es wirklich weg soll: im Reiter Ordner löschen.");
+            return;
+        }
+        _ = DeleteAsync(nodes, null);
+    }
+
+    private void DeleteDup_Click(object sender, RoutedEventArgs e) => _ = DeleteAsync(null, MenuTargets(sender).OfType<DuplicateGroup>().ToList());
+
+    private void DeleteSelected_Click(object sender, RoutedEventArgs e) => _ = DeleteAsync(ContentGrid.SelectedItems.OfType<DiskNode>().ToList(), null);
+
+    private void DeleteDupSelected_Click(object sender, RoutedEventArgs e)
+    {
+        var groups = DupGrid.SelectedItems.OfType<DuplicateGroup>().ToList();
+        if (groups.Count == 0) { DupStatus.Text = L.T("Bitte zuerst Gruppen markieren (Strg+A für alle)."); return; }
+        _ = DeleteAsync(null, groups);
+    }
+
+    private void Grid_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Delete || sender is not DataGrid g) return;
+        e.Handled = true;
+        if (g == DupGrid) _ = DeleteAsync(null, g.SelectedItems.OfType<DuplicateGroup>().ToList());
+        else DeleteRows(g.SelectedItems.Cast<object>().ToList());
+    }
+
+    private void Tree_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Delete || FolderTree.SelectedItem is not DiskNode n) return;
+        e.Handled = true;
+        _ = DeleteAsync(new List<DiskNode> { n }, null);
+    }
+
+    /// <summary>Löschen mit Sicherheitsabfrage: lokal in den Papierkorb, ohne Papierkorb (NAS, USB) nur nach zweiter Bestätigung endgültig.</summary>
+    private async Task DeleteAsync(List<DiskNode> nodes, List<DuplicateGroup> groups)
+    {
+        if (_root == null || _cts != null) return;
+        var plan = groups != null ? DiskCleaner.PlanDuplicates(groups) : DiskCleaner.Plan(nodes ?? new List<DiskNode>());
+        if (plan.IsEmpty)
+        {
+            StatusText.Text = groups is { Count: > 0 } || nodes is { Count: > 0 }
+                ? L.T("Nichts zu löschen – der analysierte Ordner selbst wird hier nicht gelöscht.")
+                : L.T("Bitte zuerst Einträge markieren.");
+            return;
+        }
+        var owner = Window.GetWindow(this);
+        var title = plan.Permanent ? L.T("Endgültig löschen") : L.T("In den Papierkorb verschieben");
+        if (MessageBox.Show(owner, DiskCleaner.Prompt(plan, groups), title, MessageBoxButton.YesNo,
+                plan.Permanent || plan.CloudFiles > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (plan.Permanent && MessageBox.Show(owner, L.F("Wirklich {0} endgültig löschen? Das lässt sich nicht rückgängig machen.", DiskAnalyzer.FormatSize(plan.Bytes)),
+                title, MessageBoxButton.YesNo, MessageBoxImage.Stop, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+
+        _cts = new CancellationTokenSource();
+        SetBusy(true);
+        var progress = new Progress<string>(p => StatusText.Text = L.T("Lösche …") + " " + p);
+        try
+        {
+            var ct = _cts.Token;
+            var result = await Task.Run(() => DiskCleaner.Execute(plan, progress, ct));
+            DiskCleaner.ApplyToTree(result, _dups);
+            await RefreshAfterDeleteAsync();
+            StatusText.Text = DiskCleaner.ResultText(result);
+            if (result.Errors.Count > 0)
+                MessageBox.Show(owner, DiskCleaner.ErrorText(result), "Net-Stuff", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex) { StatusText.Text = L.T("Fehler: ") + NetUtil.ErrorText(ex); }
+        finally
+        {
+            _cts = null;
+            SetBusy(false);
+        }
+    }
+
+    /// <summary>Nach dem Löschen: Auswertung, Listen und Übersicht mit dem bereinigten Baum neu berechnen.</summary>
+    private async Task RefreshAfterDeleteAsync()
+    {
+        var root = _root;
+        int years = SelectedYears();
+        var (report, old) = await Task.Run(() => (DiskAnalyzer.Analyze(root), DiskAnalyzer.OldFiles(root, years)));
+        _report = report;
+        var sections = DiskAnalyzer.Sections(_scanner, _report, old);
+        SummaryPanel.Children.Clear();
+        foreach (var s in sections) SummaryPanel.Children.Add(UiFactory.Section(s));
+        _text = string.Concat(sections.Select(s => s.ToText())) + DupText();
+        LargestGrid.ItemsSource = _report.LargestFiles;
+        TypesGrid.ItemsSource = _report.Types;
+        ShowOld(old);
+        if (_dups != null) ShowDups();
+        _suggestions = DiskCleanup.Suggestions(_report);
+        ShowSuggestions();
+        if (_versions != null) { _versions = DiskCleanup.WithoutRemoved(_versions); ShowVersions(); }
+        var cur = _current;
+        while (cur != null && cur.IsRemoved) cur = cur.Parent;
+        ShowFolder(cur ?? _root);
     }
 
     /* ------------------------------------------------------------ Export */
