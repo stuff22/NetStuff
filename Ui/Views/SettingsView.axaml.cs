@@ -32,8 +32,8 @@ public partial class SettingsView : ToolView
         var version = (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(SettingsView).Assembly).GetName().Version?.ToString(3);
         AboutText.Text = L.F("Version {0}", version) + "  ·  " + System.Runtime.InteropServices.RuntimeInformation.OSDescription + "\n"
                          + L.T("Das Schweizer Taschenmesser für Netzwerktechniker.") + "\n"
-                         + L.T("Verwendete Dienste: ip-api.com (Geo-IP), ipify.org, speed.cloudflare.com, rdap.org, OpenStreetMap.") + "\n"
-                         + L.T("Bibliotheken: Avalonia, DnsClient.NET, SharpSnmpLib.");
+                         + ExternalServices.Text + "\n"
+                         + L.T("Bibliotheken: Avalonia, DnsClient.NET, SharpSnmpLib, MetadataExtractor.");
 
         LangBox.SelectionChanged += (_, _) => Changed();
         ThemeBox.SelectionChanged += (_, _) => { Changed(); ApplyTheme(); };

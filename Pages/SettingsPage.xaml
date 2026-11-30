@@ -73,7 +73,7 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Über Net-Stuff" Style="{StaticResource SectionTitle}" />
-                        <TextBlock x:Name="AboutText" Style="{StaticResource Muted}" LineHeight="20" />
+                        <TextBlock x:Name="AboutText" Style="{StaticResource Muted}" LineHeight="20" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </StackPanel>

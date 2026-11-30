@@ -1,0 +1,30 @@
+using NetStuff.Infrastructure;
+
+namespace NetStuff.Services;
+
+/// <summary>
+/// Externe Dienste, die Net-Stuff anspricht – für „Über Net-Stuff“ in den Einstellungen.
+/// Bei neuen Diensten hier ergänzen (keine eigenen Server, kein Tracking, keine Update-Prüfung).
+/// </summary>
+public static class ExternalServices
+{
+    private static readonly (string Name, string Use)[] Fixed =
+    {
+        ("ip-api.com", "Standorte von Routern und Mailservern (Traceroute, E-Mail-Header) – sendet deren IP-Adressen"),
+        ("ipify.org", "eigene öffentliche IP-Adresse (Übersicht)"),
+        ("speed.cloudflare.com", "Speedtest"),
+        ("OpenStreetMap", "Kartenkacheln (Traceroute) und Kartenlink (Exif-Checker)"),
+        ("rdap.org", "Whois / RDAP"),
+        ("Whois-Server (IANA, DENIC, Verisign, ARIN …)", "Whois"),
+        ("wireshark.org, standards-oui.ieee.org", "Herstellerliste für MAC-Adressen (Netzwerkscanner)"),
+        ("Cloudflare, Google, Quad9, OpenDNS, AdGuard, DNS4EU, Control D", "DNS-Abfragen (DNS-Checker, Resolver-Vergleich), auch DNS über HTTPS"),
+        ("Spamhaus, SpamCop, Barracuda, PSBL, UCEPROTECT, Mailspike, s5h, DroneBL", "Blacklist-Prüfung (Mail-Check)"),
+        ("speedtest.wtnet.de, ping.online.net, iperf3.moji.fr, iperf.par2.as49434.net", "öffentliche iPerf3-Server, nur wenn ausgewählt"),
+    };
+
+    /// <summary>Mehrzeiliger Text: ein Dienst je Zeile, dazu der Hinweis auf selbst eingegebene Ziele.</summary>
+    public static string Text =>
+        L.T("Verwendete Dienste (nur, wenn das jeweilige Werkzeug benutzt wird):") + "\n"
+        + string.Concat(Fixed.Select(s => "• " + s.Name + " – " + L.T(s.Use) + "\n"))
+        + L.T("Dazu die Ziele, die Sie selbst eingeben (Hosts, Websites, Geräte im eigenen Netz). Keine eigenen Server, kein Tracking, keine Update-Prüfung.");
+}

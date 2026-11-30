@@ -29,8 +29,8 @@ public partial class SettingsPage : ToolPage
         DataDirText.Text = App.DataDir;
         AboutText.Text = L.F("Version {0}", typeof(App).Assembly.GetName().Version?.ToString(3)) + "\n"
                          + L.T("Das Schweizer Taschenmesser für Netzwerktechniker.") + "\n"
-                         + L.T("Verwendete Dienste: ip-api.com (Geo-IP), ipify.org, speed.cloudflare.com, rdap.org, OpenStreetMap.") + "\n"
-                         + L.T("Bibliotheken: WPF-UI, DnsClient.NET, SharpSnmpLib, Microsoft WebView2, Windows Community Toolkit.");
+                         + ExternalServices.Text + "\n"
+                         + L.T("Bibliotheken: WPF-UI, DnsClient.NET, SharpSnmpLib, MetadataExtractor, Microsoft WebView2, Windows Community Toolkit.");
         _loading = false;
     }
 

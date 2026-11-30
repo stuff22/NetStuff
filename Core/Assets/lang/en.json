@@ -1885,5 +1885,19 @@
   "Markierte bereinigen …": "Clean up selected …",
   "Löscht in den markierten Gruppen alle Kopien – die erste Datei jeder Gruppe bleibt erhalten.": "Deletes all copies in the selected groups – the first file of each group is kept.",
   "Im Ordner {0}:": "In folder {0}:",
-  "Als „Nicht löschen“ bzw. „Behalten“ eingestuft – wird hier nicht gelöscht. Wenn es wirklich weg soll: im Reiter Ordner löschen.": "Rated “Do not delete” or “Keep” – not deleted here. If it really has to go: delete it in the Folders tab."
+  "Als „Nicht löschen“ bzw. „Behalten“ eingestuft – wird hier nicht gelöscht. Wenn es wirklich weg soll: im Reiter Ordner löschen.": "Rated “Do not delete” or “Keep” – not deleted here. If it really has to go: delete it in the Folders tab.",
+  "Verwendete Dienste (nur, wenn das jeweilige Werkzeug benutzt wird):": "Services used (only when the respective tool is used):",
+  "Standorte von Routern und Mailservern (Traceroute, E-Mail-Header) – sendet deren IP-Adressen": "locations of routers and mail servers (traceroute, email header) – sends their IP addresses",
+  "eigene öffentliche IP-Adresse (Übersicht)": "your own public IP address (overview)",
+  "Speedtest": "Speed test",
+  "Kartenkacheln (Traceroute) und Kartenlink (Exif-Checker)": "map tiles (traceroute) and map link (Exif checker)",
+  "Whois / RDAP": "Whois / RDAP",
+  "Whois": "Whois",
+  "Herstellerliste für MAC-Adressen (Netzwerkscanner)": "vendor list for MAC addresses (network scanner)",
+  "DNS-Abfragen (DNS-Checker, Resolver-Vergleich), auch DNS über HTTPS": "DNS queries (DNS checker, resolver comparison), including DNS over HTTPS",
+  "Blacklist-Prüfung (Mail-Check)": "blacklist check (mail check)",
+  "öffentliche iPerf3-Server, nur wenn ausgewählt": "public iPerf3 servers, only when selected",
+  "Dazu die Ziele, die Sie selbst eingeben (Hosts, Websites, Geräte im eigenen Netz). Keine eigenen Server, kein Tracking, keine Update-Prüfung.": "Plus the targets you enter yourself (hosts, websites, devices on your own network). No servers of our own, no tracking, no update check.",
+  "Bibliotheken: Avalonia, DnsClient.NET, SharpSnmpLib, MetadataExtractor.": "Libraries: Avalonia, DnsClient.NET, SharpSnmpLib, MetadataExtractor.",
+  "Bibliotheken: WPF-UI, DnsClient.NET, SharpSnmpLib, MetadataExtractor, Microsoft WebView2, Windows Community Toolkit.": "Libraries: WPF-UI, DnsClient.NET, SharpSnmpLib, MetadataExtractor, Microsoft WebView2, Windows Community Toolkit."
 }
