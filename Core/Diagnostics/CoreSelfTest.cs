@@ -237,6 +237,64 @@ public static class CoreSelfTest
             return Task.FromResult($"{cases.Length} Namen, {prot.Length} Pfade");
         });
 
+        // SSH: Terminal-Emulator (ohne Netzwerk)
+        await T("SSH: Terminal-Emulator", () =>
+        {
+            var t = new NetStuff.Services.Terminal.TerminalEmulator(20, 5);
+            string Line(int r) => string.Concat(t.GetLine(r).Select(c => c.Text ?? " ")).TrimEnd();
+            string resp = null;
+            t.Response += r => resp = r;
+            t.Feed("Hallo\r\nWelt \x1b[31mrot\x1b[0m");
+            if (Line(0) != "Hallo" || Line(1) != "Welt rot") throw new Exception($"Text: '{Line(0)}' / '{Line(1)}'");
+            if (t.GetLine(1)[5].Fg != 1 || t.GetLine(1)[8].Fg != -1) throw new Exception("Farbe (SGR 31/0)");
+            t.Feed("\x1b[38;2;10;20;30mX\x1b[38;5;196mY");
+            if (t.GetLine(1)[8].Fg != (0x1000000 | (10 << 16) | (20 << 8) | 30) || t.GetLine(1)[9].Fg != 196) throw new Exception("TrueColor/256 Farben");
+            t.Feed("\x1b[3;5HZ\x1b[6n");
+            if (Line(2) != "    Z" || resp != "\x1b[3;6R") throw new Exception($"Cursor: '{Line(2)}' {resp?.Replace("\x1b", "ESC")}");
+            t.Feed("\x1b[2J\x1b[H");
+            if (Line(0) != "" || t.CursorX != 0 || t.CursorY != 0) throw new Exception("Bildschirm löschen");
+            // Zeilenumbruch am Rand und Scrollback
+            t.Feed(new string('a', 25) + "\r\n1\r\n2\r\n3\r\n4");
+            if (Line(0) != new string('a', 20) && t.ScrollbackCount < 1) throw new Exception("Umbruch/Scrollback");
+            if (Line(4) != "4" || t.ScrollbackCount < 1) throw new Exception($"Scrollen: '{Line(4)}', Scrollback {t.ScrollbackCount}");
+            // Zweitpuffer (vim/htop) stellt den Inhalt danach wieder her
+            t.Feed("\x1b[?1049h\x1b[HVIM\x1b[?1049l");
+            if (Line(4) != "4" || t.IsAltScreen) throw new Exception("Zweitpuffer");
+            // Scrollbereich + Zeilen einfügen
+            t.Feed("\x1b[2J\x1b[H1\r\n2\r\n3\r\n4\r\n5\x1b[2;4r\x1b[2H\x1b[L\x1b[r");
+            if (Line(1) != "" || Line(2) != "2" || Line(3) != "3" || Line(4) != "5") throw new Exception($"Scrollbereich: {Line(1)}|{Line(2)}|{Line(3)}|{Line(4)}");
+            // Zeilenzeichen (mc, dialog)
+            t.Feed("\x1b[H\x1b(0lqk\x1b(B");
+            if (!Line(0).StartsWith("┌─┐")) throw new Exception("Zeilenzeichen: " + Line(0));
+            // UTF-8 über Paketgrenzen
+            var bytes = System.Text.Encoding.UTF8.GetBytes("\x1b[2J\x1b[HÄö€");
+            t.Feed(bytes, 0, 9); t.Feed(bytes, 9, bytes.Length - 9);
+            if (Line(0) != "Äö€") throw new Exception("UTF-8: " + Line(0));
+            t.Resize(30, 8);
+            if (t.Cols != 30 || t.Rows != 8 || Line(0) != "Äö€") throw new Exception("Größe ändern");
+            if (NetStuff.Services.Terminal.TerminalKeys.Encode(NetStuff.Services.Terminal.TermKey.Up, false, false, false, true) != "\x1bOA"
+                || NetStuff.Services.Terminal.TerminalKeys.Encode(NetStuff.Services.Terminal.TermKey.Right, false, false, true, false) != "\x1b[1;5C"
+                || NetStuff.Services.Terminal.TerminalKeys.Control('c') != "\x03")
+                throw new Exception("Tastencodes");
+            return Task.FromResult("Text, Farben, Cursor, Scrollen, Zweitpuffer, Scrollbereich, Zeilenzeichen, UTF-8, Tasten");
+        });
+
+        // SSH: Tresor-Verschlüsselung (nur im Speicher, nicht der echte Tresor)
+        await T("SSH: Tresor-Verschlüsselung", () =>
+        {
+            var key = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2("Test-Master-1"u8.ToArray(), new byte[16], 1000,
+                System.Security.Cryptography.HashAlgorithmName.SHA256, 64);
+            var other = (byte[])key.Clone(); other[40] ^= 1;
+            var enc = NetStuff.Services.Ssh.SshVault.Encrypt("geheim äöü 🔑", key);
+            if (!enc.StartsWith("v1:") || enc.Contains("geheim")) throw new Exception("Format");
+            if (NetStuff.Services.Ssh.SshVault.TryDecrypt(enc, key) != "geheim äöü 🔑") throw new Exception("Rundlauf");
+            if (NetStuff.Services.Ssh.SshVault.Encrypt("geheim äöü 🔑", key) == enc) throw new Exception("IV nicht zufällig");
+            if (NetStuff.Services.Ssh.SshVault.TryDecrypt(enc, other) != null) throw new Exception("falscher Schlüssel akzeptiert");
+            var raw = Convert.FromBase64String(enc[3..]); raw[20] ^= 1;
+            if (NetStuff.Services.Ssh.SshVault.TryDecrypt("v1:" + Convert.ToBase64String(raw), key) != null) throw new Exception("Manipulation nicht erkannt");
+            return Task.FromResult("AES-256 + HMAC-SHA256, Manipulation erkannt");
+        });
+
         // Cloud-Speicher: Zusammenführen beim Wechsel des Speicherorts (nur Testordner, nie der echte Speicherort)
         await T("Cloud-Speicher: Zusammenführen", () =>
         {

@@ -27,7 +27,10 @@ public static class CloudStorage
     public const string FolderName = "Net-Stuff";
 
     /// <summary>Dateien im gemeinsamen Ordner (Listen); Projekte liegen zusätzlich im Unterordner „projects“.</summary>
-    internal static readonly string[] ListFiles = { "history.json", "favorites.json", "wol.json", "monitors.json", "survey.json" };
+    internal static readonly string[] ListFiles = { "history.json", "favorites.json", "wol.json", "monitors.json", "survey.json", "ssh-hosts.json", "ssh-known-hosts.json" };
+
+    /// <summary>Dateien, die nur kopiert werden, wenn das Ziel sie noch nicht hat (nie zusammenführen: der Tresor gehört zu seinen Geheimnissen).</summary>
+    internal static readonly string[] CopyOnlyFiles = { "ssh-vault.json" };
     internal const string SharedSettingsFile = "shared-settings.json";
 
     private static string _dir;
@@ -317,6 +320,13 @@ public static class CloudStorage
             catch { }
         }
 
+        foreach (var file in CopyOnlyFiles)
+        {
+            var src = Path.Combine(from, file);
+            var dst = Path.Combine(to, file);
+            try { if (File.Exists(src) && !File.Exists(dst)) File.Copy(src, dst); } catch { }
+        }
+
         var srcProjects = Path.Combine(from, "projects");
         var dstProjects = Path.Combine(to, "projects");
         if (Directory.Exists(srcProjects))
@@ -444,7 +454,7 @@ public static class CloudStorage
     {
         try
         {
-            foreach (var file in new[] { "history.json", "favorites.json", SharedSettingsFile })
+            foreach (var file in new[] { "history.json", "favorites.json", "ssh-hosts.json", SharedSettingsFile })
                 if (IsChanged(Path.Combine(_dir, file))) return true;
             var projects = Path.Combine(_dir, "projects");
             if (!Directory.Exists(projects)) return false;
@@ -475,6 +485,7 @@ public static class CloudStorage
         AppSettings.Current.ReloadShared();
         HistoryStore.Reload();
         ProjectStore.Reload();
+        Services.Ssh.SshStore.Reload();
         try { Changed?.Invoke(null, EventArgs.Empty); } catch { }
     }
 
