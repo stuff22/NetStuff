@@ -282,7 +282,7 @@ public partial class DiskUsagePage : ToolPage
     {
         var groups = _versions ?? new List<VersionGroup>();
         var view = new ListCollectionView(groups.SelectMany(g => g.Files).ToList());
-        //EXP view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(VersionFile.GroupLabel)));
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(VersionFile.GroupLabel)));
         VersionGrid.ItemsSource = view;
         var files = groups.SelectMany(g => g.Files).Where(f => !f.Keep).ToList();
         VersionStatus.Text = groups.Count == 0
