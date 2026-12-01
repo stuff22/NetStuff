@@ -36,6 +36,20 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Geräteübergreifend: gemeinsame Daten im Cloud-Laufwerk -->
+                <Border Classes="Card">
+                    <StackPanel>
+                        <TextBlock Text="{l:T 'Cloud-Speicher (geräteübergreifend)'}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <TextBlock Classes="Status" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="{l:T 'Projekte, Favoriten, Verlauf, WoL-Geräte, Monitore, WLAN-Messpunkte, Firmendaten und Logo liegen im Ordner „Net-Stuff“ Ihres Cloud-Laufwerks – OneDrive, iCloud Drive, Dropbox oder Google Drive übertragen ihn auf Ihre anderen Geräte. Auf allen Geräten denselben Dienst wählen.'}" />
+                        <SelectableTextBlock x:Name="CloudStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <WrapPanel>
+                            <ComboBox x:Name="CloudBox" MinWidth="300" MaxWidth="560" Margin="0,0,8,8" />
+                            <Button x:Name="CloudApply" Content="{l:T 'Speicherort übernehmen'}" Click="CloudApply_Click" Margin="0,0,8,8" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
                 <Border Classes="Card">
                     <StackPanel>
                         <TextBlock Text="{l:T 'Berichte – Ihre Firmendaten'}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />

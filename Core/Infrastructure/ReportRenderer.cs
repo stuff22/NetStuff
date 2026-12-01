@@ -13,11 +13,12 @@ public static class ReportRenderer
         try
         {
             var s = AppSettings.Current;
-            if (!string.IsNullOrEmpty(s.LogoFile) && File.Exists(s.LogoFile))
+            var logo = s.LogoPath;
+            if (!string.IsNullOrEmpty(logo) && File.Exists(logo))
             {
-                var ext = Path.GetExtension(s.LogoFile).ToLowerInvariant().TrimStart('.');
+                var ext = Path.GetExtension(logo).ToLowerInvariant().TrimStart('.');
                 var mime = ext switch { "svg" => "image/svg+xml", "jpg" or "jpeg" => "image/jpeg", _ => "image/" + ext };
-                return $"data:{mime};base64,{Convert.ToBase64String(File.ReadAllBytes(s.LogoFile))}";
+                return $"data:{mime};base64,{Convert.ToBase64String(File.ReadAllBytes(logo))}";
             }
             using var res = typeof(ReportRenderer).Assembly.GetManifestResourceStream("NetStuff.Assets.netstuff.png");
             using var ms = new MemoryStream();

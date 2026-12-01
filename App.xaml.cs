@@ -14,9 +14,18 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        var args = Environment.GetCommandLineArgs();
+        string Arg(string name) => Array.IndexOf(args, name) is var k and >= 0 && k + 1 < args.Length ? args[k + 1] : null;
+        // Testläufe: eigener Datenordner, keine automatische Suche nach Cloud-Laufwerken (nie die echten Daten anfassen)
+        if (Arg("--datadir") is { } dataDir) Platform.DataDir = Path.GetFullPath(dataDir);
+        if (Arg("--datadir") != null || args.Contains("--selftest") || args.Contains("--snapshot")) Infrastructure.CloudStorage.AutoDetect = false;
+        if (Arg("--cloud") is { } cloud)
+        {
+            Infrastructure.CloudStorage.TestRoot = Path.GetFullPath(cloud);
+            Infrastructure.CloudStorage.AutoDetect = true;
+        }
         Directory.CreateDirectory(DataDir);
         Platforms.Windows.WindowsPlatform.Register();
-        var args = Environment.GetCommandLineArgs();
         var langArg = Array.IndexOf(args, "--lang") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         Infrastructure.LUi.Init(langArg ?? Infrastructure.AppSettings.Current.EffectiveLanguage);
         Headless = args.Contains("--selftest") || args.Contains("--snapshot");

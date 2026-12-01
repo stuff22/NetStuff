@@ -26,5 +26,5 @@ public static class ExternalServices
     public static string Text =>
         L.T("Verwendete Dienste (nur, wenn das jeweilige Werkzeug benutzt wird):") + "\n"
         + string.Concat(Fixed.Select(s => "• " + s.Name + " – " + L.T(s.Use) + "\n"))
-        + L.T("Dazu die Ziele, die Sie selbst eingeben (Hosts, Websites, Geräte im eigenen Netz). Keine eigenen Server, kein Tracking, keine Update-Prüfung.");
+        + L.T("Dazu die Ziele, die Sie selbst eingeben (Hosts, Websites, SSH-Server, Geräte im eigenen Netz). Cloud-Speicher nutzt nur den Ordner Ihres eigenen Cloud-Laufwerks (iCloud Drive, OneDrive …). Keine eigenen Server, kein Tracking, keine Update-Prüfung.");
 }

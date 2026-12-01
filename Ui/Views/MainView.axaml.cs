@@ -42,6 +42,13 @@ public partial class MainView : UserControl
             if (!_building && ProjectBox.SelectedItem is Project p && p != ProjectStore.Active) ProjectStore.Active = p;
         };
 
+        // Cloud-Speicher: Freigabe (Mac/iOS) öffnen, Änderungen anderer Geräte übernehmen, beim ersten Start fragen
+        AttachedToVisualTree += async (_, _) =>
+        {
+            try { await CloudAccess.StartAsync(this); }
+            catch (Exception ex) { ShowInfo(L.T("Fehler: ") + Services.NetUtil.ErrorText(ex)); }
+        };
+
         // Jeder Klick auf einen Start-Button landet im Verlauf (wie in der WPF-App)
         AddHandler(Button.ClickEvent, OnAnyButtonClick, RoutingStrategies.Bubble, handledEventsToo: true);
 

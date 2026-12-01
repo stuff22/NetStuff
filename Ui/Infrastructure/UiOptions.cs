@@ -13,6 +13,9 @@ public static class UiOptions
     /// <summary>Eigener Datenordner (Tests, ohne die echten Projekte/Einstellungen zu berühren).</summary>
     public static string DataDir { get; private set; }
 
+    /// <summary>Test: dieser Ordner gilt als einziges Cloud-Laufwerk („--cloud ordner“).</summary>
+    public static string Cloud { get; private set; }
+
     /// <summary>Vor dem Screenshot das Ergebnis per „Zum Bericht“ ins aktive Projekt übernehmen.</summary>
     public static bool Report { get; private set; }
 
@@ -35,6 +38,7 @@ public static class UiOptions
         if (int.TryParse(Arg("--snapdelay"), out var d)) SnapDelay = d;
         Lang = Arg("--lang");
         DataDir = Arg("--datadir");
+        Cloud = Arg("--cloud");
         Report = args.Contains("--report");
         if (int.TryParse(Arg("--card"), out var card)) Card = card;
         if (int.TryParse(Arg("--tab"), out var tab)) Tab = tab;

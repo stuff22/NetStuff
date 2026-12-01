@@ -12,8 +12,8 @@
     <AssemblyName>NetStuff</AssemblyName>
     <ApplicationId>at.itstuff.netstuff</ApplicationId>
     <ApplicationTitle>Net-Stuff</ApplicationTitle>
-    <ApplicationDisplayVersion>1.1.9</ApplicationDisplayVersion>
-    <ApplicationVersion>9</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1.10</ApplicationDisplayVersion>
+    <ApplicationVersion>10</ApplicationVersion>
     <!-- Nur die SDK-Bibliotheken kürzen: JSON-Speicher, SNMP und Berichte arbeiten mit Reflection -->
     <MtouchLink>SdkOnly</MtouchLink>
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>

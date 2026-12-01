@@ -37,6 +37,20 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Geräteübergreifend: gemeinsame Daten im Cloud-Laufwerk -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Cloud-Speicher (geräteübergreifend)" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Projekte, Favoriten, Verlauf, WoL-Geräte, Monitore, WLAN-Messpunkte, Firmendaten und Logo liegen im Ordner „Net-Stuff“ Ihres Cloud-Laufwerks – OneDrive, iCloud Drive, Dropbox oder Google Drive übertragen ihn auf Ihre anderen Geräte. Auf Mac und iPhone/iPad denselben Dienst wählen." />
+                        <TextBlock x:Name="CloudStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <WrapPanel>
+                            <ComboBox x:Name="CloudBox" Width="420" Margin="0,0,8,8" />
+                            <ui:Button x:Name="CloudApply" Content="Speicherort übernehmen" Click="CloudApply_Click" Height="34" Margin="0,0,8,8" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="Berichte – Ihre Firmendaten" Style="{StaticResource SectionTitle}" />

@@ -1,0 +1,130 @@
+<l:ToolView xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:l="using:NetStuff.Ui.Infrastructure"
+            x:Class="NetStuff.Ui.Views.SshView">
+    <Grid>
+        <Grid RowDefinitions="Auto,*">
+            <StackPanel>
+                <TextBlock Classes="PageTitle" Text="{l:T 'SSH-Client'}" />
+                <TextBlock Classes="PageSubtitle" Text="{l:T 'Hosts in Gruppen speichern und per Doppelklick verbinden – über den Cloud-Speicher auf allen Geräten. Passwörter und Schlüssel liegen verschlüsselt im Tresor (Master-Passwort).'}" />
+            </StackPanel>
+
+            <Grid Grid.Row="1" ColumnDefinitions="290,8,*" Classes="responsive">
+                <DockPanel MinHeight="260">
+                    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+                        <TextBox x:Name="QuickBox" PlaceholderText="{l:T 'Schnellverbindung: benutzer@host:port'}" KeyDown="Quick_KeyDown" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="{l:T 'Neuer Host'}" Click="New_Click" />
+                            <Button x:Name="ConnectButton" Classes="accent" Content="{l:T 'Verbinden'}" Click="Connect_Click" />
+                            <Button Content="{l:T 'Bearbeiten'}" Click="Edit_Click" />
+                        </StackPanel>
+                        <TextBox x:Name="FilterBox" PlaceholderText="{l:T 'Hosts suchen …'}" />
+                    </StackPanel>
+                    <Border DockPanel.Dock="Bottom" Classes="Card" Margin="0,8,0,0" Padding="10,8">
+                        <DockPanel>
+                            <Button x:Name="VaultButton" DockPanel.Dock="Right" Content="{l:T 'Entsperren'}" Click="Vault_Click" VerticalAlignment="Center" />
+                            <TextBlock x:Name="VaultText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        </DockPanel>
+                    </Border>
+                    <TreeView x:Name="HostTree" DoubleTapped="HostTree_DoubleTapped" KeyDown="HostTree_KeyDown">
+                        <TreeView.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{l:T 'Verbinden'}" Click="Connect_Click" />
+                                <MenuItem Header="{l:T 'Bearbeiten'}" Click="Edit_Click" />
+                                <MenuItem Header="{l:T 'Duplizieren'}" Click="Duplicate_Click" />
+                                <Separator />
+                                <MenuItem Header="{l:T 'Löschen'}" Click="Delete_Click" />
+                            </ContextMenu>
+                        </TreeView.ContextMenu>
+                    </TreeView>
+                </DockPanel>
+
+                <Grid Grid.Column="2" MinHeight="320">
+                    <TabControl x:Name="SessionTabs" IsVisible="False" Padding="0" />
+
+                    <Border x:Name="EmptyPanel" Classes="Card" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="{l:T 'Keine offene Sitzung'}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
+                            <TextBlock x:Name="HelpText" Classes="Status" TextWrapping="Wrap" LineHeight="20" />
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer x:Name="EditorPanel" IsVisible="False">
+                        <Border Classes="Card" VerticalAlignment="Top">
+                            <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                                <TextBlock x:Name="EditorTitle" Text="Host" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                <WrapPanel>
+                                    <StackPanel Margin="0,0,10,8">
+                                        <TextBlock Classes="Label" Text="Name" />
+                                        <TextBox x:Name="NameEdit" Width="260" PlaceholderText="{l:T 'z. B. Webserver'}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,10,8">
+                                        <TextBlock Classes="Label" Text="{l:T 'Gruppe (Untergruppen mit /)'}" />
+                                        <AutoCompleteBox x:Name="GroupEdit" Width="260" FilterMode="ContainsOrdinal" MinimumPrefixLength="0" />
+                                    </StackPanel>
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <StackPanel Margin="0,0,10,8">
+                                        <TextBlock Classes="Label" Text="{l:T 'Host / IP'}" />
+                                        <TextBox x:Name="HostEdit" Width="260" PlaceholderText="server.example.com" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,10,8">
+                                        <TextBlock Classes="Label" Text="Port" />
+                                        <NumericUpDown x:Name="PortEdit" Value="22" Minimum="1" Maximum="65535" FormatString="0" Width="130" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,10,8">
+                                        <TextBlock Classes="Label" Text="{l:T 'Benutzer'}" />
+                                        <TextBox x:Name="UserEdit" Width="160" PlaceholderText="root" />
+                                    </StackPanel>
+                                </WrapPanel>
+                                <StackPanel Margin="0,0,0,8">
+                                    <TextBlock Classes="Label" Text="{l:T 'Anmeldung'}" />
+                                    <ComboBox x:Name="AuthEdit" Width="260" SelectedIndex="0">
+                                        <ComboBoxItem Content="{l:T 'Passwort'}" />
+                                        <ComboBoxItem Content="{l:T 'Privater Schlüssel'}" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel x:Name="PasswordPanel" Margin="0,0,0,8">
+                                    <TextBlock Classes="Label" Text="{l:T 'Passwort'}" />
+                                    <TextBox x:Name="PasswordEdit" Width="260" HorizontalAlignment="Left" PasswordChar="•" />
+                                    <TextBlock x:Name="PasswordHint" Classes="Status" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel x:Name="KeyPanel" Margin="0,0,0,8" IsVisible="False">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{l:T 'Datei laden …'}" Click="LoadKey_Click" />
+                                        <TextBlock Classes="Label" Text="{l:T 'Privater Schlüssel (OpenSSH, PEM oder PuTTY .ppk)'}" VerticalAlignment="Bottom" />
+                                    </DockPanel>
+                                    <TextBox x:Name="KeyEdit" Height="110" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Menlo, Cascadia Mono, Consolas, monospace" FontSize="11" Margin="0,4,0,8" />
+                                    <TextBlock Classes="Label" Text="{l:T 'Passphrase (falls der Schlüssel geschützt ist)'}" />
+                                    <TextBox x:Name="PassphraseEdit" Width="260" HorizontalAlignment="Left" PasswordChar="•" />
+                                    <TextBlock x:Name="KeyHint" Classes="Status" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,8">
+                                    <TextBlock Classes="Label" Text="{l:T 'Befehl nach dem Anmelden (optional)'}" />
+                                    <TextBox x:Name="StartEdit" PlaceholderText="{l:T 'z. B. cd /var/www'}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,12">
+                                    <TextBlock Classes="Label" Text="{l:T 'Notizen'}" />
+                                    <TextBox x:Name="NotesEdit" Height="60" AcceptsReturn="True" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <WrapPanel>
+                                    <Button Classes="accent" Content="{l:T 'Speichern und verbinden'}" Click="SaveConnect_Click" Margin="0,0,8,8" />
+                                    <Button Content="{l:T 'Speichern'}" Click="Save_Click" Margin="0,0,8,8" />
+                                    <Button Content="{l:T 'Abbrechen'}" Click="Cancel_Click" Margin="0,0,8,8" />
+                                </WrapPanel>
+                                <TextBlock x:Name="EditorStatus" Classes="Status" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- Rückfragen (Passwort, Host-Schlüssel) in der Seite – funktioniert auch auf iPhone/iPad ohne Fenster -->
+        <Border x:Name="Overlay" IsVisible="False" Background="#99000000">
+            <Border Classes="Card" MaxWidth="520" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel x:Name="OverlayPanel" Spacing="10" />
+            </Border>
+        </Border>
+    </Grid>
+</l:ToolView>

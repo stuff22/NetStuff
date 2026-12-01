@@ -1,0 +1,132 @@
+<infra:ToolPage x:Class="NetStuff.Pages.SshPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                xmlns:infra="clr-namespace:NetStuff.Infrastructure">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="SSH-Client" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Hosts in Gruppen speichern und per Doppelklick verbinden – über den Cloud-Speicher auf allen Geräten. Passwörter und Schlüssel liegen verschlüsselt im Tresor (Master-Passwort)." Style="{StaticResource PageSubtitle}" />
+        </StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" MinWidth="220" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Hosts -->
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <ui:TextBox x:Name="QuickBox" PlaceholderText="Schnellverbindung: benutzer@host:port" KeyDown="Quick_KeyDown" Margin="0,0,0,8" />
+                    <WrapPanel Margin="0,0,0,8">
+                        <ui:Button Content="Neuer Host" Click="New_Click" Height="32" Margin="0,0,6,0" />
+                        <ui:Button x:Name="ConnectButton" Content="Verbinden" Style="{StaticResource PrimaryButton}" Click="Connect_Click" Height="32" />
+                    </WrapPanel>
+                    <ui:TextBox x:Name="FilterBox" PlaceholderText="Hosts suchen …" TextChanged="Filter_Changed" Margin="0,0,0,8" />
+                </StackPanel>
+                <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,8,0,0" Padding="10,8">
+                    <DockPanel>
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <ui:Button x:Name="VaultButton" Content="Entsperren" Click="Vault_Click" Height="30" Padding="10,0" />
+                        </WrapPanel>
+                        <TextBlock x:Name="VaultText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    </DockPanel>
+                </Border>
+                <TreeView x:Name="HostTree" MouseDoubleClick="HostTree_DoubleClick" KeyDown="HostTree_KeyDown">
+                    <TreeView.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Verbinden" Click="Connect_Click" />
+                            <MenuItem Header="Bearbeiten" Click="Edit_Click" />
+                            <MenuItem Header="Duplizieren" Click="Duplicate_Click" />
+                            <Separator />
+                            <MenuItem Header="Löschen" Click="Delete_Click" />
+                        </ContextMenu>
+                    </TreeView.ContextMenu>
+                </TreeView>
+            </DockPanel>
+
+            <!-- Sitzungen / Editor -->
+            <Grid Grid.Column="2">
+                <TabControl x:Name="SessionTabs" Visibility="Collapsed" Padding="0" />
+
+                <Border x:Name="EmptyPanel" Style="{StaticResource Card}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="Keine offene Sitzung" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" LineHeight="20"
+                                   Text="Doppelklick auf einen Host öffnet eine Sitzung in einem eigenen Reiter. Mehrere Sitzungen gleichzeitig sind möglich. Kopieren: markieren + Strg+Umschalt+C, Einfügen: Strg+Umschalt+V oder Rechtsklick. Strg+Mausrad ändert die Schriftgröße, Umschalt+Bild auf/ab blättert im Verlauf. Nach einem Verbindungsabbruch verbindet Enter neu." />
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer x:Name="EditorPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                        <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                            <TextBlock x:Name="EditorTitle" Text="Host" Style="{StaticResource SectionTitle}" />
+                            <WrapPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Name" Style="{StaticResource Label}" />
+                                    <ui:TextBox x:Name="NameEdit" Width="260" PlaceholderText="z. B. Webserver" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Gruppe (Untergruppen mit /)" Style="{StaticResource Label}" />
+                                    <ComboBox x:Name="GroupEdit" Width="260" IsEditable="True" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Host / IP" Style="{StaticResource Label}" />
+                                    <ui:TextBox x:Name="HostEdit" Width="260" PlaceholderText="server.example.com" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Port" Style="{StaticResource Label}" />
+                                    <ui:NumberBox x:Name="PortEdit" Value="22" Minimum="1" Maximum="65535" Width="130" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Benutzer" Style="{StaticResource Label}" />
+                                    <ui:TextBox x:Name="UserEdit" Width="160" PlaceholderText="root" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <StackPanel Margin="0,0,0,8">
+                                <TextBlock Text="Anmeldung" Style="{StaticResource Label}" />
+                                <ComboBox x:Name="AuthEdit" Width="260" HorizontalAlignment="Left" SelectionChanged="Auth_Changed">
+                                    <ComboBoxItem Content="Passwort" Tag="Password" />
+                                    <ComboBoxItem Content="Privater Schlüssel" Tag="Key" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel x:Name="PasswordPanel" Margin="0,0,0,8">
+                                <TextBlock Text="Passwort" Style="{StaticResource Label}" />
+                                <PasswordBox x:Name="PasswordEdit" Width="260" Height="32" HorizontalAlignment="Left" VerticalContentAlignment="Center" />
+                                <TextBlock x:Name="PasswordHint" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel x:Name="KeyPanel" Margin="0,0,0,8" Visibility="Collapsed">
+                                <DockPanel>
+                                    <ui:Button DockPanel.Dock="Right" Content="Datei laden …" Click="LoadKey_Click" Height="30" />
+                                    <TextBlock Text="Privater Schlüssel (OpenSSH, PEM oder PuTTY .ppk)" Style="{StaticResource Label}" VerticalAlignment="Bottom" />
+                                </DockPanel>
+                                <TextBox x:Name="KeyEdit" Height="110" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,4,0,8" />
+                                <TextBlock Text="Passphrase (falls der Schlüssel geschützt ist)" Style="{StaticResource Label}" />
+                                <PasswordBox x:Name="PassphraseEdit" Width="260" Height="32" HorizontalAlignment="Left" VerticalContentAlignment="Center" />
+                                <TextBlock x:Name="KeyHint" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,8">
+                                <TextBlock Text="Befehl nach dem Anmelden (optional)" Style="{StaticResource Label}" />
+                                <ui:TextBox x:Name="StartEdit" PlaceholderText="z. B. cd /var/www &amp;&amp; ls" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,12">
+                                <TextBlock Text="Notizen" Style="{StaticResource Label}" />
+                                <TextBox x:Name="NotesEdit" Height="60" AcceptsReturn="True" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <WrapPanel>
+                                <ui:Button Content="Speichern und verbinden" Style="{StaticResource PrimaryButton}" Click="SaveConnect_Click" Margin="0,0,8,8" />
+                                <ui:Button Content="Speichern" Click="Save_Click" Height="34" Margin="0,0,8,8" />
+                                <ui:Button Content="Abbrechen" Click="Cancel_Click" Height="34" Margin="0,0,8,8" />
+                            </WrapPanel>
+                            <TextBlock x:Name="EditorStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</infra:ToolPage>

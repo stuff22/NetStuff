@@ -87,6 +87,13 @@ public partial class MainWindow : FluentWindow
         LUi.Attach(this);
         Linkify.Attach(this);
 
+        // Geräteübergreifend: Änderungen anderer Geräte im Cloud-Ordner übernehmen, sobald das Fenster aktiv wird
+        // (und jede Minute, solange es aktiv ist)
+        var cloudTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        cloudTimer.Tick += (_, _) => Infrastructure.CloudStorage.Refresh();
+        Activated += (_, _) => { Infrastructure.CloudStorage.Refresh(); cloudTimer.Start(); };
+        Deactivated += (_, _) => cloudTimer.Stop();
+
         _items = new List<NavItem>
         {
             new("dashboard", "Übersicht", "", "Start", () => new DashboardPage(), "adapter ip öffentliche gateway overview"),
@@ -99,6 +106,7 @@ public partial class MainWindow : FluentWindow
             new("portscan", "Port-Scanner", "", "Erreichbarkeit", () => new PortScanPage(), "tcp ports banner"),
             new("speed", "Speedtest & iPerf3", "", "Erreichbarkeit", () => new SpeedtestPage(), "bandbreite durchsatz download upload bandwidth"),
             new("monitor", "Überwachung", "", "Erreichbarkeit", () => new MonitorPage(), "monitoring alarm uptime"),
+            new("ssh", "SSH-Client", "", "Erreichbarkeit", () => new SshPage(), "ssh terminal konsole shell putty termius server linux fernzugriff remote"),
 
             new("netscan", "Netzwerkscanner", "", "Lokales Netz", () => new NetScanPage(), "lan arp hersteller geräte"),
             new("wlan", "WLAN-Scanner", "", "Lokales Netz", () => new WlanPage(), "wifi spektrum kanal ssid"),
@@ -201,7 +209,7 @@ public partial class MainWindow : FluentWindow
         // Inhalt + Werkzeug-Buttons oben rechts im Tab (Zum Projektbericht, Favorit)
         var body = new Grid();
         body.Children.Add(new ContentControl { Content = page, Margin = new Thickness(24, 18, 24, 14), Focusable = false });
-        bool reportable = item.Key is not ("projects" or "history" or "settings");
+        bool reportable = item.Key is not ("projects" or "history" or "settings" or "ssh");
         Wpf.Ui.Controls.Button reportBtn = null, favBtn = null;
         if (reportable)
         {
@@ -310,7 +318,7 @@ public partial class MainWindow : FluentWindow
         while (d != null && d is not ToolPage) d = VisualTreeHelper.GetParent(d);
         if (d is not ToolPage page) return;
         var tab = _tabs.FirstOrDefault(t => t.Page == page);
-        if (tab == null || tab.Item.Key is "projects" or "history" or "settings") return;
+        if (tab == null || tab.Item.Key is "projects" or "history" or "settings" or "ssh") return;
         HistoryStore.Add(tab.Item.Key, tab.Item.Title, page.PrimaryTarget);
     }
 
@@ -329,7 +337,7 @@ public partial class MainWindow : FluentWindow
     public async Task AddToReportAsync(ToolTab tab)
     {
         if (tab == null) return;
-        if (tab.Item.Key is "projects" or "history" or "settings") { ShowInfo("Dieser Tab kann nicht in einen Bericht übernommen werden."); return; }
+        if (tab.Item.Key is "projects" or "history" or "settings" or "ssh") { ShowInfo("Dieser Tab kann nicht in einen Bericht übernommen werden."); return; }
 
         var project = ProjectStore.Active;
         if (project == null)
@@ -348,7 +356,7 @@ public partial class MainWindow : FluentWindow
 
     public void AddFavorite(ToolTab tab)
     {
-        if (tab == null || tab.Item.Key is "projects" or "history" or "settings") return;
+        if (tab == null || tab.Item.Key is "projects" or "history" or "settings" or "ssh") return;
         var target = tab.Page.PrimaryTarget;
         HistoryStore.AddFavorite(new Favorite
         {
