@@ -277,7 +277,10 @@
                         <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
                                    Text="Findet im selben Ordner mehrere Versionen einer Datei: Versionsnummern (v2, 1.5.0), Datum im Namen, „final“/„neu“/„alt“ und Kopien („(1)“, „Kopie“). Die neueste wird zum Behalten vorgeschlagen, die übrigen werden mit ihr verglichen – bei gleicher Größe auch der Inhalt (SHA-256). Bei Fotos, Videos und Musik zählen nur Kopien." />
                     </StackPanel>
+                    <!-- Gruppierte Tabelle: ohne IsVirtualizingWhenGrouping legt WPF für jede der oft Tausenden Zeilen Elemente an -->
                     <DataGrid x:Name="VersionGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
+                              EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                              VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                               MouseDoubleClick="Grid_DoubleClick" ContextMenu="{StaticResource RowMenu}" SelectionMode="Extended" PreviewKeyDown="Grid_KeyDown">
                         <DataGrid.GroupStyle>
                             <GroupStyle>
