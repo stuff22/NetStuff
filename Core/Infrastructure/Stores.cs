@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -36,6 +36,19 @@ public static class HistoryStore
         History.Insert(0, new HistoryEntry { Tool = tool, ToolTitle = toolTitle, Target = target.Trim(), Time = DateTime.Now });
         while (History.Count > 300) History.RemoveAt(History.Count - 1);
         JsonStore.SaveList("history.json", History);
+    }
+
+    /// <summary>Nach Änderungen von einem anderen Gerät neu laden (UI-Thread).</summary>
+    internal static void Reload()
+    {
+        Replace(History, JsonStore.LoadList<HistoryEntry>("history.json"));
+        Replace(Favorites, JsonStore.LoadList<Favorite>("favorites.json"));
+    }
+
+    private static void Replace<T>(ObservableCollection<T> target, List<T> items)
+    {
+        target.Clear();
+        foreach (var i in items) target.Add(i);
     }
 
     public static IEnumerable<string> RecentTargets(string tool) =>
@@ -105,10 +118,13 @@ public class Project
     public override string ToString() => Display;
 }
 
-/// <summary>Kundenprojekte (je Projekt eine JSON-Datei).</summary>
+/// <summary>
+/// Kundenprojekte (je Projekt eine JSON-Datei im gemeinsamen Ordner, siehe <see cref="CloudStorage"/>).
+/// Konfliktkopien der Cloud-Clients („…-PC.json“, „… 2.json“) haben dieselbe Id – es gilt die zuletzt geänderte Datei.
+/// </summary>
 public static class ProjectStore
 {
-    private static readonly string Dir = Path.Combine(Platform.DataDir, "projects");
+    private static string Dir => Path.Combine(CloudStorage.Dir, "projects");
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public static ObservableCollection<Project> Projects { get; } = new(LoadAll());
@@ -121,27 +137,41 @@ public static class ProjectStore
         set
         {
             AppSettings.Current.ActiveProjectId = value?.Id ?? "";
-            AppSettings.Current.Save();
+            AppSettings.Current.SaveLocal();
             ActiveChanged?.Invoke(null, EventArgs.Empty);
         }
     }
 
-    private static IEnumerable<Project> LoadAll()
+    private static List<Project> LoadAll()
     {
-        Directory.CreateDirectory(Dir);
-        var list = new List<Project>();
-        foreach (var f in Directory.GetFiles(Dir, "*.json"))
+        var dir = Dir;
+        Directory.CreateDirectory(dir);
+        CloudStorage.RequestDownloads(dir);
+        var list = new List<(Project P, DateTime Time)>();
+        foreach (var f in Directory.GetFiles(dir, "*.json"))
         {
-            try { list.Add(JsonSerializer.Deserialize<Project>(File.ReadAllText(f))); } catch { }
+            try
+            {
+                var text = CloudStorage.ReadAllText(f);
+                if (text != null && JsonSerializer.Deserialize<Project>(text) is { } p) list.Add((p, File.GetLastWriteTimeUtc(f)));
+            }
+            catch { }
         }
-        return list.Where(p => p != null).OrderByDescending(p => p.Created);
+        return list.Where(x => !string.IsNullOrEmpty(x.P.Id))
+            .GroupBy(x => x.P.Id).Select(g => g.OrderByDescending(x => x.Time).First().P)
+            .OrderByDescending(p => p.Created).ToList();
     }
 
-    public static void Save(Project p)
+    /// <summary>Nach einem Wechsel des Speicherorts oder Änderungen von einem anderen Gerät neu laden (UI-Thread).</summary>
+    internal static void Reload()
     {
-        Directory.CreateDirectory(Dir);
-        File.WriteAllText(Path.Combine(Dir, p.Id + ".json"), JsonSerializer.Serialize(p, Options));
+        var loaded = LoadAll();
+        Projects.Clear();
+        foreach (var p in loaded) Projects.Add(p);
+        ActiveChanged?.Invoke(null, EventArgs.Empty);
     }
+
+    public static void Save(Project p) => CloudStorage.WriteAllText(Path.Combine(Dir, p.Id + ".json"), JsonSerializer.Serialize(p, Options));
 
     public static Project Create(string customer)
     {
@@ -154,7 +184,20 @@ public static class ProjectStore
     public static void Delete(Project p)
     {
         Projects.Remove(p);
-        try { File.Delete(Path.Combine(Dir, p.Id + ".json")); } catch { }
+        try
+        {
+            // auch Konfliktkopien derselben Id, sonst taucht das Projekt beim nächsten Laden wieder auf
+            foreach (var f in Directory.GetFiles(Dir, "*.json"))
+                if (f.EndsWith(p.Id + ".json", StringComparison.OrdinalIgnoreCase) || FileHasId(f, p.Id)) File.Delete(f);
+        }
+        catch { }
         if (AppSettings.Current.ActiveProjectId == p.Id) Active = null;
+    }
+
+    private static bool FileHasId(string file, string id)
+    {
+        if (!Path.GetFileName(file).StartsWith(id, StringComparison.OrdinalIgnoreCase)) return false;
+        try { return JsonSerializer.Deserialize<Project>(File.ReadAllText(file))?.Id == id; }
+        catch { return false; }
     }
 }

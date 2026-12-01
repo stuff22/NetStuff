@@ -87,6 +87,13 @@ public partial class MainWindow : FluentWindow
         LUi.Attach(this);
         Linkify.Attach(this);
 
+        // Geräteübergreifend: Änderungen anderer Geräte im Cloud-Ordner übernehmen, sobald das Fenster aktiv wird
+        // (und jede Minute, solange es aktiv ist)
+        var cloudTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        cloudTimer.Tick += (_, _) => Infrastructure.CloudStorage.Refresh();
+        Activated += (_, _) => { Infrastructure.CloudStorage.Refresh(); cloudTimer.Start(); };
+        Deactivated += (_, _) => cloudTimer.Stop();
+
         _items = new List<NavItem>
         {
             new("dashboard", "Übersicht", "", "Start", () => new DashboardPage(), "adapter ip öffentliche gateway overview"),

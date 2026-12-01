@@ -237,6 +237,56 @@ public static class CoreSelfTest
             return Task.FromResult($"{cases.Length} Namen, {prot.Length} Pfade");
         });
 
+        // Cloud-Speicher: Zusammenführen beim Wechsel des Speicherorts (nur Testordner, nie der echte Speicherort)
+        await T("Cloud-Speicher: Zusammenführen", () =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), "netstuff-cloud-" + Guid.NewGuid().ToString("N")[..8]);
+            try
+            {
+                string local = Path.Combine(root, "lokal"), cloud = CloudStorage.FolderFor(Path.Combine(root, "OneDrive"));
+                if (!cloud.EndsWith(Path.Combine("OneDrive", CloudStorage.FolderName))) throw new Exception("FolderFor: " + cloud);
+                if (CloudStorage.FolderFor(cloud) != cloud) throw new Exception("FolderFor auf Net-Stuff-Ordner");
+                Directory.CreateDirectory(Path.Combine(local, "projects"));
+                Directory.CreateDirectory(Path.Combine(cloud, "projects"));
+                File.WriteAllText(Path.Combine(local, "favorites.json"), "[{\"Name\":\"A\",\"Tool\":\"ping\",\"Target\":\"10.0.0.1\"}]");
+                File.WriteAllText(Path.Combine(cloud, "favorites.json"), "[{\"Name\":\"B\",\"Tool\":\"dns\",\"Target\":\"it-stuff.at\"},{\"Name\":\"A\",\"Tool\":\"ping\",\"Target\":\"10.0.0.1\"}]");
+                File.WriteAllText(Path.Combine(local, "history.json"), "[{\"Tool\":\"ping\",\"Target\":\"10.0.0.1\",\"Time\":\"2026-11-30T09:00:00\"}]");
+                File.WriteAllText(Path.Combine(cloud, "history.json"), "[{\"Tool\":\"dns\",\"Target\":\"it-stuff.at\",\"Time\":\"2026-12-01T09:00:00\"}]");
+                // p1: lokal neuer → gewinnt; p2: in der Cloud neuer → bleibt; p3: nur lokal → kommt dazu
+                File.WriteAllText(Path.Combine(local, "projects", "p1.json"), "{\"Id\":\"p1\",\"Customer\":\"lokal neu\"}");
+                File.WriteAllText(Path.Combine(cloud, "projects", "p1.json"), "{\"Id\":\"p1\",\"Customer\":\"cloud alt\"}");
+                File.SetLastWriteTimeUtc(Path.Combine(cloud, "projects", "p1.json"), DateTime.UtcNow.AddDays(-1));
+                File.WriteAllText(Path.Combine(local, "projects", "p2.json"), "{\"Id\":\"p2\",\"Customer\":\"lokal alt\"}");
+                File.SetLastWriteTimeUtc(Path.Combine(local, "projects", "p2.json"), DateTime.UtcNow.AddDays(-1));
+                File.WriteAllText(Path.Combine(cloud, "projects", "p2.json"), "{\"Id\":\"p2\",\"Customer\":\"cloud neu\"}");
+                File.WriteAllText(Path.Combine(local, "projects", "p3.json"), "{\"Id\":\"p3\",\"Customer\":\"nur lokal\"}");
+                File.WriteAllText(Path.Combine(cloud, CloudStorage.SharedSettingsFile), "{\"CompanyName\":\"Firma aus der Cloud\",\"Technician\":\"\"}");
+                File.WriteAllText(Path.Combine(local, CloudStorage.SharedSettingsFile), "{\"CompanyName\":\"Firma lokal\",\"Technician\":\"Techniker lokal\"}");
+
+                CloudStorage.Migrate(local, cloud);
+
+                var fav = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(cloud, "favorites.json"))).AsArray();
+                if (fav.Count != 2) throw new Exception($"Favoriten: {fav.Count} statt 2 (ohne Doppelte)");
+                var hist = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(cloud, "history.json"))).AsArray();
+                if (hist.Count != 2 || hist[0]["Tool"]?.ToString() != "dns") throw new Exception("Verlauf nicht zusammengeführt/sortiert");
+                string Cust(string id) => System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(cloud, "projects", id + ".json")))["Customer"]?.ToString();
+                if (Cust("p1") != "lokal neu" || Cust("p2") != "cloud neu" || Cust("p3") != "nur lokal")
+                    throw new Exception($"Projekte: {Cust("p1")} / {Cust("p2")} / {Cust("p3")}");
+                var shared = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(cloud, CloudStorage.SharedSettingsFile)));
+                if (shared["CompanyName"]?.ToString() != "Firma aus der Cloud" || shared["Technician"]?.ToString() != "Techniker lokal")
+                    throw new Exception("Firmendaten: Cloud muss gelten, leere Felder lokal auffüllen");
+                if (Directory.GetFiles(cloud, ".*.tmp").Length > 0) throw new Exception("Hilfsdatei nicht entfernt");
+
+                // Erkennung: ein Laufwerk mit vorhandenen Net-Stuff-Daten (anderes Gerät) hat Vorrang
+                var empty = Path.Combine(root, "Dropbox");
+                Directory.CreateDirectory(empty);
+                var chosen = CloudStorage.ChooseAutomatically(new[] { new CloudProvider("Dropbox", empty), new CloudProvider("OneDrive", Path.Combine(root, "OneDrive")) });
+                if (chosen?.Name != "OneDrive") throw new Exception("Automatische Wahl: " + chosen?.Name);
+                return Task.FromResult("Listen, Projekte, Firmendaten, Auswahl");
+            }
+            finally { try { Directory.Delete(root, true); } catch { } }
+        });
+
         // Versionen vergleichen (Testordner)
         await T("Speicher-Checker: Versionen", async () =>
         {

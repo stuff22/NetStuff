@@ -24,9 +24,12 @@ public partial class SettingsPage : ToolPage
         CompanyBox.Text = s.CompanyName;
         TechBox.Text = s.Technician;
         ContactBox.Text = s.CompanyContact;
-        LogoBox.Text = s.LogoFile;
+        LogoBox.Text = s.LogoPath;
         ShowLogo();
-        DataDirText.Text = App.DataDir;
+        DataDirText.Text = L.F("Lokal (Zwischenspeicher, Protokolle, Geräteeinstellungen): {0}", App.DataDir);
+        ShowCloud();
+        CloudStorage.Changed += CloudChanged;
+        Unloaded += (_, _) => CloudStorage.Changed -= CloudChanged;
         AboutText.Text = L.F("Version {0}", typeof(App).Assembly.GetName().Version?.ToString(3)) + "\n"
                          + L.T("Das Schweizer Taschenmesser für Netzwerktechniker.") + "\n"
                          + L.T("Verwendete Dienste: ip-api.com (Geo-IP), ipify.org, speed.cloudflare.com, rdap.org, OpenStreetMap.") + "\n"
@@ -61,7 +64,7 @@ public partial class SettingsPage : ToolPage
     {
         try
         {
-            var f = AppSettings.Current.LogoFile;
+            var f = AppSettings.Current.LogoPath;
             if (!string.IsNullOrEmpty(f) && File.Exists(f) && !f.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
             {
                 var bmp = new BitmapImage();
@@ -80,12 +83,13 @@ public partial class SettingsPage : ToolPage
     {
         var dlg = new OpenFileDialog { Filter = L.T("Bilder") + "|*.png;*.jpg;*.jpeg;*.svg" };
         if (dlg.ShowDialog() != true) return;
-        var target = Path.Combine(App.DataDir, "logo" + Path.GetExtension(dlg.FileName).ToLowerInvariant());
-        File.Copy(dlg.FileName, target, true);
-        AppSettings.Current.LogoFile = target;
-        AppSettings.Current.Save();
-        LogoBox.Text = target;
-        ShowLogo();
+        try
+        {
+            AppSettings.Current.SetLogo(dlg.FileName);
+            LogoBox.Text = AppSettings.Current.LogoPath;
+            ShowLogo();
+        }
+        catch (Exception ex) { StatusText.Text = NetUtil.ErrorText(ex); }
     }
 
     private void LogoRemove_Click(object sender, RoutedEventArgs e)
@@ -96,7 +100,66 @@ public partial class SettingsPage : ToolPage
         ShowLogo();
     }
 
-    private void OpenData_Click(object sender, RoutedEventArgs e) => NetUtil.OpenUrl(App.DataDir);
+    private void OpenData_Click(object sender, RoutedEventArgs e) => NetUtil.OpenUrl(CloudStorage.Dir);
+
+    /* ------------------------------------------------------------ Cloud-Speicher */
+
+    private sealed record CloudChoice(string Text, string Folder, string Name, bool Pick = false)
+    {
+        public override string ToString() => Text;
+    }
+
+    private void CloudChanged(object sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        ShowCloud();
+        var s = AppSettings.Current;
+        _loading = true;
+        CompanyBox.Text = s.CompanyName;
+        TechBox.Text = s.Technician;
+        ContactBox.Text = s.CompanyContact;
+        LogoBox.Text = s.LogoPath;
+        ShowLogo();
+        _loading = false;
+    });
+
+    private void ShowCloud()
+    {
+        CloudStatus.Text = CloudStorage.StatusText();
+        var items = new List<CloudChoice>();
+        foreach (var p in CloudStorage.Detect())
+            items.Add(new CloudChoice($"{p.Name} – {p.Folder}" + (p.HasData ? "  ✓ " + L.T("enthält Net-Stuff-Daten") : ""), p.Folder, p.Name));
+        items.Add(new CloudChoice(L.T("Nur auf diesem Gerät"), "", ""));
+        items.Add(new CloudChoice(L.T("Anderer Ordner …"), null, null, true));
+        CloudBox.ItemsSource = items;
+        CloudBox.SelectedItem = CloudStorage.IsCloud || CloudStorage.IsUnavailable
+            ? items.FirstOrDefault(i => i.Folder != null && CloudStorage.SamePath(i.Folder, AppSettings.Current.CloudFolder)) ?? items[^1]
+            : items[^2];
+    }
+
+    private void CloudApply_Click(object sender, RoutedEventArgs e)
+    {
+        if (CloudBox.SelectedItem is not CloudChoice c) return;
+        string folder = c.Folder, name = c.Name;
+        if (c.Pick)
+        {
+            var dlg = new OpenFolderDialog { Title = L.T("Ordner im Cloud-Laufwerk wählen") };
+            if (dlg.ShowDialog() != true) return;
+            folder = CloudStorage.FolderFor(dlg.FolderName);
+            name = Path.GetFileName(dlg.FolderName.TrimEnd('\\'));
+        }
+        if (string.IsNullOrEmpty(folder) ? !CloudStorage.IsCloud && !CloudStorage.IsUnavailable : CloudStorage.SamePath(folder, CloudStorage.Dir)) return;
+        var msg = string.IsNullOrEmpty(folder)
+            ? L.F("Die Daten werden künftig nur auf diesem Gerät gespeichert ({0}). Der aktuelle Stand wird dorthin kopiert; der Cloud-Ordner bleibt unverändert.", App.DataDir)
+            : L.F("Die Daten werden künftig in {0} gespeichert:\n{1}\n\nDer aktuelle Stand wird dorthin übernommen und mit dort vorhandenen Daten zusammengeführt. Der bisherige Ordner bleibt als Sicherung erhalten.", name, folder);
+        if (MessageBox.Show(msg, L.T("Speicherort wechseln"), MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
+        try
+        {
+            CloudStorage.Use(folder, name);
+            StatusText.Text = L.T("Speicherort gewechselt.");
+        }
+        catch (Exception ex) { StatusText.Text = L.T("Fehler: ") + NetUtil.ErrorText(ex); }
+        ShowCloud();
+    }
 
     private async void Oui_Click(object sender, RoutedEventArgs e)
     {
