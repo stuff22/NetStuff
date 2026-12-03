@@ -1,0 +1,14 @@
+<infra:ToolPage x:Class="NetStuff.Pages.NewsPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:infra="clr-namespace:NetStuff.Infrastructure">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Neues" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Was sich in den einzelnen Versionen geändert hat – mit kurzer Erklärung, was die neuen Funktionen können und wo man sie findet." Style="{StaticResource PageSubtitle}" />
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ResultsPanel" MaxWidth="1100" HorizontalAlignment="Left" />
+        </ScrollViewer>
+    </DockPanel>
+</infra:ToolPage>

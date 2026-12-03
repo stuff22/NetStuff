@@ -57,6 +57,12 @@
                             <TextBlock Text="Einstellungen" />
                         </StackPanel>
                     </ui:Button>
+                    <ui:Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="News_Click" Appearance="Transparent">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE789;" Margin="0,2,10,0" />
+                            <TextBlock Text="Neues" />
+                        </StackPanel>
+                    </ui:Button>
                     <ui:Button x:Name="ThemeButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                Click="ThemeButton_Click" Appearance="Transparent">
                         <StackPanel Orientation="Horizontal">

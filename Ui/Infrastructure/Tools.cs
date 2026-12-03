@@ -49,6 +49,7 @@ public static class Tools
         new("syscheck", "PC-System-Check", "System", () => new SystemCheckView()),
 
         new("settings", "Einstellungen", "App", () => new SettingsView()),
+        new("news", "Neues", "App", () => new NewsView()),
     };
 
     /// <summary>

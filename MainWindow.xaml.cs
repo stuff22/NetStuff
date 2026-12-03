@@ -134,6 +134,7 @@ public partial class MainWindow : FluentWindow
             new("exif", "Exif-Checker", "", "System", () => new ExifPage(), "exif foto bild metadaten gps standort kamera heic jpeg xmp iptc datenschutz"),
             new("syscheck", "PC-System-Check", "\uE770", "System", () => new SystemCheckPage(), "system pc computer zustand gesundheit health defender firewall bitlocker secure boot tpm updates bluescreen absturz whea treiber akku autostart"),
 
+            new("news", "Neues", "\uE789", "", () => new NewsPage(), "neu changelog versionen änderungen what's new release notes"),
             new("settings", "Einstellungen", "", "", () => new SettingsPage(), "settings sprache language logo"),
         };
 
@@ -159,7 +160,12 @@ public partial class MainWindow : FluentWindow
                 default: ApplicationThemeManager.ApplySystemTheme(); break;
             }
             UpdateThemeLabel();
-            if (!HandleStartArgs()) Open("dashboard");
+            if (!HandleStartArgs())
+            {
+                Open("dashboard");
+                // nach einem Update einmal „Neues“ zeigen (nicht in Testläufen mit eigenem Datenordner)
+                if (!Environment.GetCommandLineArgs().Contains("--datadir") && Services.Changelog.ShouldShowAfterUpdate()) Open("news");
+            }
         };
         Closing += (_, _) => { foreach (var t in _tabs) t.Page.OnClosing(); };
     }
@@ -211,7 +217,7 @@ public partial class MainWindow : FluentWindow
         // Inhalt + Werkzeug-Buttons oben rechts im Tab (Zum Projektbericht, Favorit)
         var body = new Grid();
         body.Children.Add(new ContentControl { Content = page, Margin = new Thickness(24, 18, 24, 14), Focusable = false });
-        bool reportable = item.Key is not ("projects" or "history" or "settings" or "ssh");
+        bool reportable = item.Key is not ("projects" or "history" or "settings" or "ssh" or "news");
         Wpf.Ui.Controls.Button reportBtn = null, favBtn = null;
         if (reportable)
         {
@@ -320,7 +326,7 @@ public partial class MainWindow : FluentWindow
         while (d != null && d is not ToolPage) d = VisualTreeHelper.GetParent(d);
         if (d is not ToolPage page) return;
         var tab = _tabs.FirstOrDefault(t => t.Page == page);
-        if (tab == null || tab.Item.Key is "projects" or "history" or "settings" or "ssh") return;
+        if (tab == null || tab.Item.Key is "projects" or "history" or "settings" or "ssh" or "news") return;
         HistoryStore.Add(tab.Item.Key, tab.Item.Title, page.PrimaryTarget);
     }
 
@@ -339,7 +345,7 @@ public partial class MainWindow : FluentWindow
     public async Task AddToReportAsync(ToolTab tab)
     {
         if (tab == null) return;
-        if (tab.Item.Key is "projects" or "history" or "settings" or "ssh") { ShowInfo("Dieser Tab kann nicht in einen Bericht übernommen werden."); return; }
+        if (tab.Item.Key is "projects" or "history" or "settings" or "ssh" or "news") { ShowInfo("Dieser Tab kann nicht in einen Bericht übernommen werden."); return; }
 
         var project = ProjectStore.Active;
         if (project == null)
@@ -358,7 +364,7 @@ public partial class MainWindow : FluentWindow
 
     public void AddFavorite(ToolTab tab)
     {
-        if (tab == null || tab.Item.Key is "projects" or "history" or "settings" or "ssh") return;
+        if (tab == null || tab.Item.Key is "projects" or "history" or "settings" or "ssh" or "news") return;
         var target = tab.Page.PrimaryTarget;
         HistoryStore.AddFavorite(new Favorite
         {
@@ -378,6 +384,7 @@ public partial class MainWindow : FluentWindow
     private void Projects_Click(object sender, RoutedEventArgs e) => Open("projects");
 
     private void Settings_Click(object sender, RoutedEventArgs e) => Open("settings");
+    private void News_Click(object sender, RoutedEventArgs e) => Open("news");
 
     /* ------------------------------------------------------------------ Theme & Start */
 

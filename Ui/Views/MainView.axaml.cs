@@ -53,6 +53,8 @@ public partial class MainView : UserControl
         AddHandler(Button.ClickEvent, OnAnyButtonClick, RoutingStrategies.Bubble, handledEventsToo: true);
 
         Open(Tools.Find(UiOptions.Page ?? "")?.Key ?? "dashboard", UiOptions.Param, UiOptions.Run);
+        // nach einem Update einmal „Neues“ zeigen (nicht in Testläufen)
+        if (UiOptions.Page == null && UiOptions.Snapshot == null && UiOptions.DataDir == null && Services.Changelog.ShouldShowAfterUpdate()) Open("news");
         if (UiOptions.Tab is int tab)
             Avalonia.Threading.DispatcherTimer.RunOnce(() =>
             {

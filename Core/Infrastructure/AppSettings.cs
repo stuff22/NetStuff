@@ -42,6 +42,8 @@ public class AppSettings
     public string ScanRouterKind { get; set; } = "Auto";
     public bool ScanDeviceProbes { get; set; } = true;
     public bool ScanOptionsExpanded { get; set; } = true;
+    /// <summary>Version, deren „Neues“ zuletzt gezeigt wurde (nach einem Update öffnet sich „Neues“ einmal).</summary>
+    public string LastSeenVersion { get; set; }
 
     /// <summary>Net-Stuff-Ordner im Cloud-Laufwerk. null = noch nicht entschieden (automatisch suchen), "" = nur auf diesem Gerät.</summary>
     public string CloudFolder { get; set; }
