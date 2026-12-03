@@ -1,0 +1,23 @@
+<infra:ToolPage x:Class="NetStuff.Pages.SystemCheckPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                xmlns:infra="clr-namespace:NetStuff.Infrastructure">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="PC-System-Check" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Zustand dieses Rechners auf einen Blick: Windows-Version und Support, Hardware, Datenträger, Virenschutz, Firewall, Secure Boot, Updates, Abstürze und Hardwarefehler der letzten 14 Tage, Problemgeräte, Akku, Autostart, Netzwerk und Uhrzeit. Liest nur – es wird nichts verändert." Style="{StaticResource PageSubtitle}" />
+            <Border Style="{StaticResource Card}">
+                <WrapPanel>
+                    <ui:Button x:Name="StartButton" Content="System prüfen" Style="{StaticResource PrimaryButton}" Click="Check_Click" Margin="0,0,0,0" />
+                    <ui:Button Content="Kopieren" Click="Copy_Click" Margin="8,0,0,0" Height="34" />
+                    <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"
+                               Text="Dauer ca. 20 Sekunden. Mit Administratorrechten gestartet sind zusätzlich TPM und Akkukapazität lesbar." />
+                </WrapPanel>
+            </Border>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ResultsPanel" />
+        </ScrollViewer>
+    </DockPanel>
+</infra:ToolPage>

@@ -19,6 +19,9 @@ public static class ExternalServices
         ("wireshark.org, standards-oui.ieee.org", "Herstellerliste für MAC-Adressen (Netzwerkscanner)"),
         ("Cloudflare, Google, Quad9, OpenDNS, AdGuard, DNS4EU, Control D", "DNS-Abfragen (DNS-Checker, Resolver-Vergleich), auch DNS über HTTPS"),
         ("Spamhaus, SpamCop, Barracuda, PSBL, UCEPROTECT, Mailspike, s5h, DroneBL", "Blacklist-Prüfung (Mail-Check)"),
+        ("rund 40 DNS-Blacklists (Spamhaus, SpamCop, Barracuda, UCEPROTECT, Mailspike, NiX Spam, SURBL, URIBL, Nordspam …)", "Blacklist-Check – sendet die geprüften IP-Adressen und Domains als DNS-Abfrage"),
+        ("Team Cymru (DNS)", "Provider/AS einer IP-Adresse (Blacklist-Check)"),
+        ("time.windows.com, pool.ntp.org", "Uhrzeitvergleich (PC-System-Check)"),
         ("speedtest.wtnet.de, ping.online.net, iperf3.moji.fr, iperf.par2.as49434.net", "öffentliche iPerf3-Server, nur wenn ausgewählt"),
     };
 

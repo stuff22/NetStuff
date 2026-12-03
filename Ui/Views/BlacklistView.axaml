@@ -1,0 +1,28 @@
+<l:ToolView xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:l="using:NetStuff.Ui.Infrastructure"
+            x:Class="NetStuff.Ui.Views.BlacklistView">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <StackPanel>
+            <TextBlock Classes="PageTitle" Text="{l:T 'Blacklist-Check'}" />
+            <TextBlock Classes="PageSubtitle" Text="{l:T 'Vollständige Prüfung gegen rund 35 IP- und 4 Domain-Blacklists (Spamhaus, SpamCop, Barracuda, UCEPROTECT, Mailspike, NiX Spam, SURBL, URIBL …). Bei einer Domain oder E-Mail-Adresse werden alle Web- und Mailserver-IPs geprüft, dazu Reverse-DNS und Provider. Jede Liste wird vorher mit ihren Testeinträgen geprüft – abgeschaltete oder gesperrte Listen führen nicht zu falschen Treffern.'}" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Classes="Card">
+            <WrapPanel>
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock Classes="Label" Text="{l:T 'IP-Adresse, Domain oder E-Mail-Adresse'}" />
+                    <TextBox x:Name="TargetBox" Width="340" PlaceholderText="{l:T 'z. B. example.com, 203.0.113.10, info@example.com'}" KeyDown="TargetBox_KeyDown" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="8">
+                    <Button x:Name="CheckButton" Classes="accent" Content="{l:T 'Prüfen'}" Click="Check_Click" />
+                    <Button Content="{l:T 'Kopieren'}" Click="Copy_Click" />
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="2">
+            <StackPanel x:Name="ResultsPanel" />
+        </ScrollViewer>
+    </Grid>
+</l:ToolView>

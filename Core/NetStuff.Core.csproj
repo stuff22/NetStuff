@@ -14,6 +14,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\lang\*.json" />
     <EmbeddedResource Include="Assets\netstuff.png" LogicalName="NetStuff.Assets.netstuff.png" />
+    <EmbeddedResource Include="Services\SystemCheck\WindowsCollector.ps1" LogicalName="NetStuff.SystemCheck.WindowsCollector.ps1" />
   </ItemGroup>
 
   <ItemGroup>

@@ -123,6 +123,7 @@ public partial class MainWindow : FluentWindow
             new("whois", "Whois / RDAP", "", "DNS & Domains", () => new WhoisPage(), "registrar domain inhaber"),
             new("mail", "Mail-Check", "", "DNS & Domains", () => new MailPage(), "spf dmarc dkim smtp starttls mx"),
             new("mailheader", "E-Mail-Header", "", "DNS & Domains", () => new MailHeaderPage(), "header kopfzeilen received phishing spam absender echt eml"),
+            new("blacklist", "Blacklist-Check", "\uEA18", "DNS & Domains", () => new BlacklistPage(), "blacklist dnsbl rbl spamhaus spamcop barracuda uceprotect gelistet listed spam mailserver reputation delist"),
 
             new("ssl", "SSL/TLS-Checker", "", "Web", () => new SslPage(), "zertifikat https tls"),
             new("http", "HTTP-Header", "", "Web", () => new HttpHeaderPage(), "security header hsts csp redirect"),
@@ -131,6 +132,7 @@ public partial class MainWindow : FluentWindow
 
             new("diskusage", "Speicher-Checker", "", "System", () => new DiskUsagePage(), "treesize festplatte ordner größe speicherplatz platz voll duplikate netzlaufwerk nas freigabe unc disk space aufräumen"),
             new("exif", "Exif-Checker", "", "System", () => new ExifPage(), "exif foto bild metadaten gps standort kamera heic jpeg xmp iptc datenschutz"),
+            new("syscheck", "PC-System-Check", "\uE770", "System", () => new SystemCheckPage(), "system pc computer zustand gesundheit health defender firewall bitlocker secure boot tpm updates bluescreen absturz whea treiber akku autostart"),
 
             new("settings", "Einstellungen", "", "", () => new SettingsPage(), "settings sprache language logo"),
         };

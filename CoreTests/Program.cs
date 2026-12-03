@@ -46,6 +46,20 @@ if (Array.IndexOf(args, "--cleanup") is var ci and >= 0 && ci + 1 < args.Length)
     return 0;
 }
 
+// PC-System-Check (liest nur): dotnet run --project CoreTests -- --syscheck
+// Blacklist-Check: dotnet run --project CoreTests -- --blacklist it-stuff.at
+if (args.Contains("--syscheck") || Array.IndexOf(args, "--blacklist") is >= 0)
+{
+    var sink = new CheckCollector();
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var summary = args.Contains("--syscheck")
+        ? await NetStuff.Services.SystemChecker.CheckAsync(sink, default)
+        : await NetStuff.Services.BlacklistChecker.CheckAsync(args[Array.IndexOf(args, "--blacklist") + 1], sink, default);
+    foreach (var sec in sink.Sections.Append(summary)) Console.Write(sec.ToText());
+    Console.WriteLine($"{sw.Elapsed.TotalSeconds:0.0} s");
+    return 0;
+}
+
 // Exif einer Datei anzeigen: dotnet run --project CoreTests -- --exif foto.heic
 if (Array.IndexOf(args, "--exif") is var ei and >= 0 && ei + 1 < args.Length)
 {

@@ -37,6 +37,7 @@ public static class Tools
         new("whois", "Whois / RDAP", "DNS & Domains", () => new WhoisView()),
         new("mail", "Mail-Check", "DNS & Domains", () => new MailView()),
         new("mailheader", "E-Mail-Header", "DNS & Domains", () => new MailHeaderView()),
+        new("blacklist", "Blacklist-Check", "DNS & Domains", () => new BlacklistView()),
 
         new("ssl", "SSL/TLS-Checker", "Web", () => new SslView()),
         new("http", "HTTP-Header", "Web", () => new HttpHeaderView()),
@@ -45,6 +46,7 @@ public static class Tools
 
         new("diskusage", "Speicher-Checker", "System", () => new DiskUsageView()),
         new("exif", "Exif-Checker", "System", () => new ExifView()),
+        new("syscheck", "PC-System-Check", "System", () => new SystemCheckView()),
 
         new("settings", "Einstellungen", "App", () => new SettingsView()),
     };

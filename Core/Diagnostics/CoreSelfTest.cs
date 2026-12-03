@@ -237,6 +237,30 @@ public static class CoreSelfTest
             return Task.FromResult($"{cases.Length} Namen, {prot.Length} Pfade");
         });
 
+        // Blacklist-Check: Eingaben, Adressumkehr (RFC 5782), Rückgabecodes (ohne Netzwerk)
+        await T("Blacklist-Check: Grundlagen", () =>
+        {
+            if (BlacklistChecker.Reverse(System.Net.IPAddress.Parse("192.0.2.10")) != "10.2.0.192") throw new Exception("IPv4 umkehren");
+            var v6 = BlacklistChecker.Reverse(System.Net.IPAddress.Parse("2001:db8::1"));
+            if (!v6.StartsWith("1.0.0.0.") || !v6.EndsWith(".8.b.d.0.1.0.0.2") || v6.Split('.').Length != 32) throw new Exception("IPv6 umkehren: " + v6);
+            if (BlacklistChecker.ParseTarget("Office@IT-Stuff.at") != "it-stuff.at" || BlacklistChecker.ParseTarget("https://www.example.com/x") != "www.example.com"
+                || BlacklistChecker.ParseTarget("[2001:db8::1]") != "2001:db8::1" || BlacklistChecker.ParseTarget("kein punkt") != null)
+                throw new Exception("Eingabe erkennen");
+            if (BlacklistChecker.RegisteredDomain("mail.kunde.co.at") != "kunde.co.at" || BlacklistChecker.RegisteredDomain("a.b.example.com") != "example.com")
+                throw new Exception("registrierte Domain");
+            var zen = BlacklistChecker.Lists.First(l => l.Zone == "zen.spamhaus.org");
+            if (zen.Interpret(System.Net.IPAddress.Parse("127.0.0.10"))?.Level != Level.Warn || zen.Interpret(System.Net.IPAddress.Parse("127.0.0.2"))?.Level != Level.Bad
+                || !zen.IsRefusal(System.Net.IPAddress.Parse("127.255.255.254")))
+                throw new Exception("Spamhaus-Codes (PBL = Hinweis, SBL = gelistet, 127.255.255.254 = abgelehnt)");
+            var uribl = BlacklistChecker.Lists.First(l => l.Zone == "multi.uribl.com");
+            if (!uribl.IsRefusal(System.Net.IPAddress.Parse("127.0.0.1")) || uribl.Interpret(System.Net.IPAddress.Parse("127.0.0.2"))?.Level != Level.Bad)
+                throw new Exception("URIBL-Codes");
+            var hk = BlacklistChecker.Lists.First(l => l.Zone.StartsWith("hostkarma"));
+            if (hk.Interpret(System.Net.IPAddress.Parse("127.0.0.1")) != null) throw new Exception("Hostkarma-Whitelist darf kein Treffer sein");
+            if (BlacklistChecker.Lists.Select(l => l.Zone).Distinct().Count() != BlacklistChecker.Lists.Length) throw new Exception("doppelte Liste");
+            return Task.FromResult($"{BlacklistChecker.IpListCount} IP-Listen, {BlacklistChecker.DomainListCount} Domain-Listen");
+        });
+
         // SSH: Terminal-Emulator (ohne Netzwerk)
         await T("SSH: Terminal-Emulator", () =>
         {
