@@ -53,14 +53,24 @@ public static class SystemChecker
 
         int bad = all.Count(i => i.Level == Level.Bad), warn = all.Count(i => i.Level == Level.Warn), ok = all.Count(i => i.Level == Level.Ok);
         var top = all.Where(i => i.Level == Level.Bad).Select(i => i.Name).Distinct().Take(4).ToList();
-        return new CheckSection(L.F("Ergebnis für {0}", Environment.MachineName), new[]
+        var items = new List<CheckItem>
         {
-            new CheckItem("Gesamtbewertung",
+            new("Gesamtbewertung",
                 bad > 0 ? L.F("{0} Probleme, {1} Warnungen", bad, warn) + (top.Count > 0 ? " – " + string.Join(", ", top) : "")
                 : warn > 0 ? L.F("Gut – {0} Hinweise", warn) : L.T("Sehr gut – keine Probleme gefunden"),
                 bad > 0 ? Level.Bad : warn > 0 ? Level.Warn : Level.Ok),
-            new CheckItem("Prüfpunkte", L.F("{0} OK · {1} Warnung · {2} Problem", ok, warn, bad)),
-        });
+            new("Prüfpunkte", L.F("{0} OK · {1} Warnung · {2} Problem", ok, warn, bad)),
+        };
+        // Empfehlungen: Probleme zuerst, gleiche Empfehlung nur einmal (z. B. mehrere Laufwerke voll)
+        // Ursache vor Symptom: eine zutreffende Intel-Diagnose erklärt Bluescreens und Hardwarefehler – sie kommt zuerst
+        var fixes = all.Where(i => i.Fix != null).OrderByDescending(i => i.Level).ThenBy(i => i.Name.StartsWith("Intel") ? 0 : 1)
+            .GroupBy(i => i.Fix).Select(g => g.First()).ToList();
+        int n = 0;
+        foreach (var f in fixes)
+            items.Add(new CheckItem(L.F("{0}. {1}", ++n, f.Name), f.Fix, f.Level));
+        if (fixes.Count == 0 && bad + warn == 0)
+            items.Add(new CheckItem("Empfehlungen", L.T("keine – das System ist in gutem Zustand"), Level.Ok));
+        return new CheckSection(L.F("Ergebnis und Empfehlungen für {0}", Environment.MachineName), items);
     }
 
     /* ================================================================== Windows */
@@ -148,15 +158,19 @@ public static class SystemChecker
         int build = (int)(Num(j, "os", "build") ?? 0);
         var osText = $"{Str(j, "os", "caption")} {Str(j, "os", "display")} (Build {build}.{Str(j, "os", "ubr")}) · {Str(j, "os", "arch")}";
         var (osLevel, osNote) = WindowsSupport(build, Str(j, "os", "caption") ?? "");
-        sys.Add(new CheckItem("Windows", osText + (osNote == null ? "" : " – " + L.T(osNote)), osLevel));
+        sys.Add(new CheckItem("Windows", osText + (osNote == null ? "" : " – " + L.T(osNote)), osLevel).WithFix(build == 19045
+            ? "Auf Windows 11 umsteigen: Einstellungen → Windows Update → „Auf Windows 11 aktualisieren“. Erfüllt die Hardware die Anforderungen nicht (App „PC-Integritätsprüfung“), Erweiterte Sicherheitsupdates (ESU) buchen oder den PC ersetzen."
+            : "Einstellungen → Windows Update → „Nach Updates suchen“ und das angebotene Funktionsupdate (24H2/25H2) installieren. Vorher Daten sichern."));
         var act = Arr(j, "activation").Select(a => a.ToString()).ToList();
         if (act.Count > 0)
-            sys.Add(new CheckItem("Aktivierung", act.Contains("1") ? L.T("aktiviert") : L.T("nicht aktiviert"), act.Contains("1") ? Level.Ok : Level.Warn));
+            sys.Add(new CheckItem("Aktivierung", act.Contains("1") ? L.T("aktiviert") : L.T("nicht aktiviert"), act.Contains("1") ? Level.Ok : Level.Warn)
+                .WithFix("Einstellungen → System → Aktivierung öffnen und die Problembehandlung starten bzw. einen gültigen Produktschlüssel eingeben. Bei Firmen-PCs: Lizenz (Microsoft 365 / Volumenlizenz) prüfen."));
         if (Date(j, "os", "boot") is { } boot)
         {
             var up = now - boot;
             sys.Add(new CheckItem("Laufzeit", L.F("seit {0} (Neustart am {1:g})", Days(up), boot),
-                up.TotalDays > 14 ? Level.Warn : Level.Ok));
+                up.TotalDays > 14 ? Level.Warn : Level.Ok)
+                .WithFix("PC neu starten (Start → Ein/Aus → Neu starten, nicht „Herunterfahren“ – das ist bei Schnellstart kein echter Neustart). Updates werden erst dann wirksam."));
         }
         sys.Add(new CheckItem("Benutzer", $"{Str(j, "user")}" + (isAdmin ? L.T(" · mit Administratorrechten") : L.T(" · ohne Administratorrechte (einige Angaben eingeschränkt)"))));
         if (Str(j, "cs", "partOfDomain") == "True") sys.Add(new CheckItem("Domäne", Str(j, "cs", "domain")));
@@ -172,13 +186,17 @@ public static class SystemChecker
         {
             var load = Num(cpu, "load");
             hw.Add(new CheckItem("Prozessor", L.F("{0} · {1} Kerne / {2} Threads", cpuName, Num(cpu, "cores"), Num(cpu, "threads"))
-                + (load is { } l ? L.F(" · Auslastung {0:0} %", l) : ""), load > 90 ? Level.Warn : Level.Info));
+                + (load is { } l ? L.F(" · Auslastung {0:0} %", l) : ""), load > 90 ? Level.Warn : Level.Info)
+                .WithFix("Task-Manager (Strg+Umschalt+Esc) → Prozesse nach CPU sortieren und das auslastende Programm beenden bzw. aktualisieren. Dauerhaft hohe Last ohne erkennbares Programm: Virenscan durchführen."));
         }
         if (Num(j, "os", "totalMem") is { } total && Num(j, "os", "freeMem") is { } free && total > 0)
         {
             double used = 1 - free / total;
             hw.Add(new CheckItem("Arbeitsspeicher", L.F("{0} gesamt · {1:0} % belegt", Size(total), used * 100),
-                used > 0.92 ? Level.Warn : total < 7.5e9 ? Level.Warn : Level.Ok));
+                used > 0.92 ? Level.Warn : total < 7.5e9 ? Level.Warn : Level.Ok)
+                .WithFix(total < 7.5e9
+                    ? "Arbeitsspeicher aufrüsten – für Windows 11 mit Office und Browser sind 16 GB empfehlenswert."
+                    : "Nicht benötigte Programme und Browser-Tabs schließen, Autostart reduzieren. Bleibt die Auslastung dauerhaft so hoch, Arbeitsspeicher aufrüsten."));
         }
         if (Str(j, "bios", "version") is { } bios)
         {
@@ -204,16 +222,25 @@ public static class SystemChecker
         var st = new List<CheckItem>();
         if (ev.ValueKind == JsonValueKind.Object)
         {
-            st.Add(new CheckItem("Bluescreens", bug == 0 ? L.F("keine in {0} Tagen", days) : L.F("{0} in {1} Tagen", bug, days), bug == 0 ? Level.Ok : Level.Bad));
+            st.Add(new CheckItem("Bluescreens", bug == 0 ? L.F("keine in {0} Tagen", days) : L.F("{0} in {1} Tagen", bug, days), bug == 0 ? Level.Ok : Level.Bad)
+                .WithFix("1. Grafik-, Chipsatz- und BIOS-Updates des Herstellers installieren. 2. Übertaktung und XMP/EXPO im BIOS testweise ausschalten. 3. Arbeitsspeicher prüfen: Windows-Speicherdiagnose (mdsched.exe) oder MemTest86. 4. Absturzursache ansehen: Speicherabbilder in C:\\Windows\\Minidump mit WinDbg oder BlueScreenView auswerten."));
             st.Add(new CheckItem("Unerwartete Abschaltungen", kp == 0 ? L.T("keine") : L.F("{0} (Absturz, Stromausfall oder Ausschalten am Netzschalter)", kp),
-                kp == 0 ? Level.Ok : kp > 3 ? Level.Bad : Level.Warn));
+                kp == 0 ? Level.Ok : kp > 3 ? Level.Bad : Level.Warn)
+                .WithFix(bug > 0
+                    ? "Gehen mit den Bluescreens einher – siehe dort. Zusätzlich Netzteil und Stromversorgung (Steckerleiste, USV) prüfen."
+                    : "Ohne Bluescreen meist Stromversorgung: Netzteil, Kabel, Steckerleiste/USV prüfen; PC nicht am Netzschalter ausschalten. Bei Notebooks Akku und Netzteil prüfen."));
             st.Add(new CheckItem("Hardwarefehler (WHEA)", whea == 0 ? L.T("keine") : L.F("{0} gemeldet – Prozessor, Arbeitsspeicher oder PCIe-Gerät meldet Fehler", whea),
-                whea == 0 ? Level.Ok : Level.Bad));
-            if (disk > 0) st.Add(new CheckItem("Datenträgerfehler", L.F("{0} Warnungen/Fehler von Datenträger oder Dateisystem", disk), Level.Warn));
+                whea == 0 ? Level.Ok : Level.Bad)
+                .WithFix("Hardware gezielt testen: Arbeitsspeicher (mdsched.exe/MemTest86), Prozessor (Hersteller-Diagnosetool, z. B. Intel Processor Diagnostic Tool), BIOS-Standardwerte laden und Übertaktung/XMP ausschalten. Details: Ereignisanzeige → System → Quelle „WHEA-Logger“."));
+            if (disk > 0) st.Add(new CheckItem("Datenträgerfehler", L.F("{0} Warnungen/Fehler von Datenträger oder Dateisystem", disk), Level.Warn)
+                .WithFix("Datensicherung prüfen! Dann Laufwerk testen: Eingabeaufforderung als Administrator → chkdsk C: /scan, dazu das Herstellertool (z. B. WD Dashboard, Samsung Magician, Crucial Storage Executive) für die SMART-Werte. Bei externen Laufwerken auch Kabel und USB-Anschluss tauschen."));
             st.Add(new CheckItem("Programmabstürze", crashTotal == 0 ? L.T("keine")
                 : L.F("{0} in {1} Tagen", crashTotal, days) + ": " + string.Join(", ", crashes.Take(6).Select(c => $"{c.App} ({c.Count})")),
-                crashTotal > 40 ? Level.Warn : Level.Info));
-            if (dotnet > 0) st.Add(new CheckItem(".NET-Abstürze", L.F("{0} in {1} Tagen", dotnet, days), dotnet > 10 ? Level.Warn : Level.Info));
+                crashTotal > 40 ? Level.Warn : Level.Info)
+                .WithFix(L.F("Die häufig abstürzenden Programme aktualisieren oder neu installieren ({0}). Stürzen viele verschiedene Programme ab, liegt die Ursache eher bei Hardware oder Treibern (siehe Bluescreens/Hardwarefehler).",
+                    string.Join(", ", crashes.Take(3).Select(c => c.App)))));
+            if (dotnet > 0) st.Add(new CheckItem(".NET-Abstürze", L.F("{0} in {1} Tagen", dotnet, days), dotnet > 10 ? Level.Warn : Level.Info)
+                .WithFix("Häufige Abstürze verschiedener .NET-Programme mit Speicherzugriffsfehlern deuten auf instabile Hardware hin (Arbeitsspeicher, Prozessor). Erst die Hardware prüfen, dann betroffene Programme neu installieren."));
         }
         // Intel Core 13./14. Generation (Raptor Lake): bekannte Spannungsdegradation → zufällige Abstürze
         var m = Regex.Match(cpuName, @"i[579]-1[34](6|7|9)\d\d", RegexOptions.IgnoreCase);
@@ -225,15 +252,18 @@ public static class SystemChecker
             var mcInfo = mc > 0 ? L.F("Microcode 0x{0:X}", mc) : L.T("Microcode nicht lesbar");
             if (mc > 0 && mc < 0x12F)
                 st.Add(new CheckItem("Intel-Prozessor (13./14. Gen.)", mcInfo + L.T(" – veraltet. Intel hat das Spannungsproblem dieser CPUs mit Microcode 0x12F behoben: BIOS des Mainboards aktualisieren, dann „Intel Default Settings“ verwenden."),
-                    unstable ? Level.Bad : Level.Warn));
+                    unstable ? Level.Bad : Level.Warn)
+                    .WithFix("1. Neuestes BIOS von der Support-Seite des Mainboard-Herstellers installieren (enthält Microcode 0x12F oder neuer). 2. Im BIOS das Profil „Intel Default Settings“ bzw. „Intel Baseline“ wählen, Multicore Enhancement/Übertaktung aus. 3. Danach mit dem Intel Processor Diagnostic Tool testen."));
             else if (unstable)
                 st.Add(new CheckItem("Intel-Prozessor (13./14. Gen.)", mcInfo + L.T(" ist aktuell – trotzdem Abstürze/Hardwarefehler. Das deutet auf einen bereits geschädigten Prozessor hin (bekanntes Problem dieser Serie). Mit dem Intel Processor Diagnostic Tool prüfen und den Austausch über die verlängerte Intel-Garantie anfragen."),
-                    Level.Bad));
+                    Level.Bad)
+                    .WithFix("1. Intel Processor Diagnostic Tool (intel.de) ausführen. 2. Im BIOS „Intel Default Settings“ wählen und Übertaktung/XMP ausschalten – verringert die Abstürze oft, heilt die Schädigung aber nicht. 3. Austausch beantragen: Intel hat die Garantie für Core-Prozessoren der 13./14. Generation verlängert – über den Händler oder den Intel-Support (supporttickets.intel.com) mit Rechnung und Testergebnis."));
             else
                 st.Add(new CheckItem("Intel-Prozessor (13./14. Gen.)", mcInfo + L.T(" – Schutz gegen das bekannte Spannungsproblem ist aktiv, keine Auffälligkeiten."), Level.Ok));
         }
         else if (whea > 0 && (bug > 0 || dotnet > 10))
-            st.Add(new CheckItem("Einschätzung", L.T("Hardwarefehler zusammen mit Abstürzen deuten auf ein Hardwareproblem hin (Arbeitsspeicher, Prozessor, Übertaktung). Speichertest (mdsched) und BIOS-Standardwerte prüfen."), Level.Bad));
+            st.Add(new CheckItem("Einschätzung", L.T("Hardwarefehler zusammen mit Abstürzen deuten auf ein Hardwareproblem hin (Arbeitsspeicher, Prozessor, Übertaktung). Speichertest (mdsched) und BIOS-Standardwerte prüfen."), Level.Bad)
+                .WithFix("Speichertest mit mdsched.exe oder MemTest86 durchführen, BIOS-Standardwerte laden (Übertaktung/XMP aus), BIOS und Chipsatztreiber aktualisieren. Bestehen die Fehler weiter, Hardware vom Fachhändler prüfen lassen."));
         add("Stabilität (letzte 14 Tage)", st);
 
         // ---------------------------------------------------------------- Datenträger
@@ -255,11 +285,15 @@ public static class SystemChecker
                 _ => null,
             };
             var level = pct < 0.05 || fr < 5e9 ? Level.Bad : pct < 0.15 ? Level.Warn : Level.Ok;
-            dk.Add(new CheckItem(name, L.F("{0} frei von {1} ({2:0} %)", Size(fr), Size(size), pct * 100) + (blText == null ? "" : " · " + blText), level));
+            dk.Add(new CheckItem(name, L.F("{0} frei von {1} ({2:0} %)", Size(fr), Size(size), pct * 100) + (blText == null ? "" : " · " + blText), level)
+                .WithFix("Platz schaffen: Net-Stuff → Speicher-Checker zeigt, was den Platz belegt, und schlägt Gefahrloses zum Löschen vor. Außerdem: Einstellungen → System → Speicher → „Bereinigungsempfehlungen“ und Speicheroptimierung einschalten."));
             if (bl == 5 || bl == 2 && laptop && Str(v, "letter") == "C")
                 dk.Add(new CheckItem(L.F("{0} Verschlüsselung", name), bl == 5
                     ? L.T("BitLocker ist angehalten – nach Updates normal, sollte aber wieder aufgenommen werden")
-                    : L.T("Notebook ohne Laufwerksverschlüsselung – bei Verlust sind alle Daten lesbar. BitLocker bzw. Geräteverschlüsselung einschalten."), Level.Warn));
+                    : L.T("Notebook ohne Laufwerksverschlüsselung – bei Verlust sind alle Daten lesbar. BitLocker bzw. Geräteverschlüsselung einschalten."), Level.Warn)
+                    .WithFix(bl == 5
+                        ? "BitLocker fortsetzen: Systemsteuerung → BitLocker-Laufwerkverschlüsselung → „Schutz fortsetzen“ (oder als Administrator: manage-bde -protectors -enable C:)."
+                        : "Einstellungen → Datenschutz und Sicherheit → Geräteverschlüsselung (Home) bzw. Systemsteuerung → BitLocker-Laufwerkverschlüsselung (Pro) einschalten. Den Wiederherstellungsschlüssel im Microsoft-Konto bzw. an sicherer Stelle aufbewahren."));
         }
         foreach (var d in Arr(j, "disks"))
         {
@@ -273,7 +307,10 @@ public static class SystemChecker
             var level = health is "Healthy" or "" ? (wear > 80 || Num(d, "readErrors") > 0 ? Level.Warn : Level.Ok) : Level.Bad;
             dk.Add(new CheckItem(Str(d, "name") ?? L.T("Laufwerk"),
                 $"{Str(d, "media")} · {Str(d, "bus")} · {Size(Num(d, "size"))} · " + (health == "Healthy" ? L.T("Zustand gut") : L.F("Zustand: {0}", health))
-                + (extra.Count > 0 ? " · " + string.Join(" · ", extra) : ""), level));
+                + (extra.Count > 0 ? " · " + string.Join(" · ", extra) : ""), level)
+                .WithFix(level == Level.Bad
+                    ? "Sofort alle Daten sichern und das Laufwerk austauschen – es meldet selbst einen Defekt."
+                    : "Datensicherung aktuell halten und den Austausch planen; Zustand mit dem Herstellertool (SMART-Werte) beobachten."));
         }
         add("Datenträger", dk);
 
@@ -284,16 +321,19 @@ public static class SystemChecker
         var def = Get(j, "defender");
         if (thirdParty.Count > 0)
             sec.Add(new CheckItem("Virenschutz", string.Join(", ", thirdParty.Select(a => a.Name)) + ((thirdParty[0].State & 0xF0) == 0 ? L.T(" · aktiv, aktuell") : L.T(" · aktiv, Signaturen veraltet")),
-                (thirdParty[0].State & 0xF0) == 0 ? Level.Ok : Level.Warn));
+                (thirdParty[0].State & 0xF0) == 0 ? Level.Ok : Level.Warn)
+                .WithFix("Den installierten Virenschutz öffnen und die Signaturen aktualisieren; prüfen, ob die Lizenz noch gültig ist."));
         else if (def is { } d && d.ValueKind == JsonValueKind.Object)
         {
             bool rtp = Bool(d, "rtp") == true;
             var age = Num(d, "sigAge") ?? 0;
             sec.Add(new CheckItem("Microsoft Defender", (rtp ? L.T("Echtzeitschutz an") : L.T("Echtzeitschutz AUS"))
                 + L.F(" · Signaturen {0:0} Tage alt", age) + (Bool(d, "tamper") == true ? L.T(" · Manipulationsschutz an") : L.T(" · Manipulationsschutz aus")),
-                !rtp || age > 7 ? Level.Bad : age > 3 || Bool(d, "tamper") == false ? Level.Warn : Level.Ok));
+                !rtp || age > 7 ? Level.Bad : age > 3 || Bool(d, "tamper") == false ? Level.Warn : Level.Ok)
+                .WithFix("Windows-Sicherheit öffnen → Viren- und Bedrohungsschutz: Echtzeitschutz und Manipulationsschutz einschalten, unter „Schutzupdates“ nach Updates suchen. Lässt sich der Schutz nicht einschalten: Gruppenrichtlinie oder Schadsoftware prüfen (Microsoft Defender Offline-Scan)."));
         }
-        else sec.Add(new CheckItem("Virenschutz", L.T("kein aktiver Virenschutz gefunden"), Level.Bad));
+        else sec.Add(new CheckItem("Virenschutz", L.T("kein aktiver Virenschutz gefunden"), Level.Bad)
+            .WithFix("Windows-Sicherheit öffnen und Microsoft Defender einschalten oder einen anderen Virenschutz installieren."));
 
         var fw = Arr(j, "firewall").Select(f => (Name: Str(f, "name"), On: Bool(f, "enabled") == true)).ToList();
         var fwProducts = Arr(j, "fwProducts").Select(f => f.ToString()).Where(s => s != "").ToList();
@@ -303,29 +343,39 @@ public static class SystemChecker
             sec.Add(new CheckItem("Firewall", off.Count == 0 ? L.T("in allen Profilen an")
                 : fwProducts.Count > 0 ? L.F("Windows-Firewall aus ({0}) – ersetzt durch {1}", string.Join(", ", off), string.Join(", ", fwProducts))
                 : L.F("AUS im Profil: {0}", string.Join(", ", off)),
-                off.Count == 0 || fwProducts.Count > 0 ? Level.Ok : Level.Bad));
+                off.Count == 0 || fwProducts.Count > 0 ? Level.Ok : Level.Bad)
+                .WithFix("Windows-Sicherheit → Firewall- und Netzwerkschutz → für Domäne, Privat und Öffentlich einschalten (oder als Administrator: netsh advfirewall set allprofiles state on)."));
         }
         if (Num(j, "uac") is { } uac)
-            sec.Add(new CheckItem("Benutzerkontensteuerung (UAC)", uac == 1 ? L.T("an") : L.T("AUS – Programme laufen ohne Rückfrage mit vollen Rechten"), uac == 1 ? Level.Ok : Level.Bad));
+            sec.Add(new CheckItem("Benutzerkontensteuerung (UAC)", uac == 1 ? L.T("an") : L.T("AUS – Programme laufen ohne Rückfrage mit vollen Rechten"), uac == 1 ? Level.Ok : Level.Bad)
+                .WithFix("Systemsteuerung → Benutzerkonten → „Einstellungen der Benutzerkontensteuerung ändern“ → Standardstufe wählen und neu starten."));
         var sb = Num(j, "secureBoot");
         sec.Add(new CheckItem("Secure Boot", sb == 1 ? L.T("an") : sb == 0 ? L.T("aus – schützt vor Bootkits, für Windows 11 empfohlen (im UEFI einschalten)") : L.T("nicht verfügbar (Legacy-BIOS-Start)"),
-            sb == 1 ? Level.Ok : Level.Warn));
+            sb == 1 ? Level.Ok : Level.Warn)
+            .WithFix(sb == 0
+                ? "Beim Start ins UEFI-Setup (meist Entf oder F2) → Boot/Sicherheit → „Secure Boot“ aktivieren (bei ASUS: Boot → Secure Boot → OS Type „Windows UEFI mode“). Vorher den BitLocker-Wiederherstellungsschlüssel bereithalten."
+                : "Windows startet im alten BIOS-Modus. Umstellung auf UEFI mit „mbr2gpt“ ist möglich, aber aufwendig – nur mit Datensicherung und bei Bedarf durch den Fachhändler."));
         if (Get(j, "tpm") is { } tpm && tpm.ValueKind == JsonValueKind.Object)
             sec.Add(Bool(tpm, "unknown") == true
                 ? new CheckItem("TPM", L.T("nur mit Administratorrechten lesbar"), Level.Info)
                 : new CheckItem("TPM", L.F("Version {0}", Str(tpm, "version")) + (Bool(tpm, "enabled") == true ? L.T(" · aktiv") : L.T(" · nicht aktiv")),
-                    Bool(tpm, "enabled") == true ? Level.Ok : Level.Warn));
-        if (Bool(j, "smb1") == true) sec.Add(new CheckItem("SMBv1", L.T("eingeschaltet – veraltetes, unsicheres Protokoll (WannaCry). Abschalten, sofern kein Altgerät es braucht."), Level.Bad));
+                    Bool(tpm, "enabled") == true ? Level.Ok : Level.Warn)
+                    .WithFix("Im UEFI-Setup das TPM einschalten (Intel: „PTT“, AMD: „fTPM“)."));
+        if (Bool(j, "smb1") == true) sec.Add(new CheckItem("SMBv1", L.T("eingeschaltet – veraltetes, unsicheres Protokoll (WannaCry). Abschalten, sofern kein Altgerät es braucht."), Level.Bad)
+            .WithFix("PowerShell als Administrator: Disable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol – danach neu starten. Alte NAS/Scanner, die nur SMBv1 können, ersetzen oder aktualisieren."));
         else if (Bool(j, "smb1") == false) sec.Add(new CheckItem("SMBv1", L.T("aus"), Level.Ok));
         if (Num(j, "rdp") is 0) sec.Add(new CheckItem("Remotedesktop", L.T("eingeschaltet – nur aus dem eigenen Netz bzw. über VPN erreichbar machen"), Level.Info));
-        if (Bool(j, "guest") == true) sec.Add(new CheckItem("Gastkonto", L.T("aktiviert – deaktivieren"), Level.Warn));
-        if (Str(j, "autologon") == "1") sec.Add(new CheckItem("Automatische Anmeldung", L.T("eingeschaltet – jeder mit Zugriff auf den PC ist angemeldet"), Level.Warn));
+        if (Bool(j, "guest") == true) sec.Add(new CheckItem("Gastkonto", L.T("aktiviert – deaktivieren"), Level.Warn)
+            .WithFix("Eingabeaufforderung als Administrator: net user Gast /active:no (englisches Windows: net user Guest /active:no)."));
+        if (Str(j, "autologon") == "1") sec.Add(new CheckItem("Automatische Anmeldung", L.T("eingeschaltet – jeder mit Zugriff auf den PC ist angemeldet"), Level.Warn)
+            .WithFix("Win+R → netplwiz → „Benutzer müssen Benutzernamen und Kennwort eingeben“ anhaken; Bildschirmsperre mit Kennwort/PIN einrichten."));
         foreach (var s in Arr(j, "services"))
         {
             var name = Str(s, "name");
             bool critical = name is "WinDefend" or "mpssvc" or "EventLog" or "Dnscache" or "BFE" or "Winmgmt" or "CryptSvc";
             if (critical && Str(s, "status") != "Running" && !(name == "WinDefend" && thirdParty.Count > 0))
-                sec.Add(new CheckItem(L.F("Dienst {0}", Str(s, "display")), L.F("läuft nicht ({0})", Str(s, "status")), Level.Bad));
+                sec.Add(new CheckItem(L.F("Dienst {0}", Str(s, "display")), L.F("läuft nicht ({0})", Str(s, "status")), Level.Bad)
+                    .WithFix("Win+R → services.msc → Dienst starten und Starttyp „Automatisch“ setzen. Lässt er sich nicht starten, ist Schadsoftware möglich: Microsoft Defender Offline-Scan ausführen."));
         }
         add("Sicherheit", sec);
 
@@ -337,13 +387,16 @@ public static class SystemChecker
             var age = (now - lu).TotalDays;
             upd.Add(new CheckItem("Letztes Windows-Update", L.F("vor {0:0} Tagen ({1:d})", age, lu)
                 + (Str(j, "hotfix", "id") is { } kb ? $" · {kb}" : ""),
-                age > 90 ? Level.Bad : age > 45 ? Level.Warn : Level.Ok));
+                age > 90 ? Level.Bad : age > 45 ? Level.Warn : Level.Ok)
+                .WithFix("Einstellungen → Windows Update → „Nach Updates suchen“ und alles installieren, danach neu starten. Hängt Windows Update: Einstellungen → System → Problembehandlung → Windows Update."));
         }
         else upd.Add(new CheckItem("Letztes Windows-Update", L.T("nicht ermittelbar"), Level.Info));
         if (Num(j, "updates", "failed") is > 0 and var failed)
-            upd.Add(new CheckItem("Fehlgeschlagene Updates", L.F("{0} in den letzten 30 Tagen", failed) + (Str(j, "updates", "failedTitle") is { } ft ? ": " + ft : ""), Level.Warn));
+            upd.Add(new CheckItem("Fehlgeschlagene Updates", L.F("{0} in den letzten 30 Tagen", failed) + (Str(j, "updates", "failedTitle") is { } ft ? ": " + ft : ""), Level.Warn)
+                .WithFix("Einstellungen → System → Problembehandlung → Windows Update ausführen; mindestens 20 GB auf C: frei halten. Scheitert ein Update weiter, es aus dem Microsoft Update-Katalog (catalog.update.microsoft.com) herunterladen und manuell installieren."));
         var pending = Arr(j, "pendingReboot").Select(p => p.ToString()).ToList();
-        if (pending.Count > 0) upd.Add(new CheckItem("Neustart ausstehend", string.Join(", ", pending.Select(L.T)) + L.T(" – Updates werden erst nach dem Neustart wirksam"), Level.Warn));
+        if (pending.Count > 0) upd.Add(new CheckItem("Neustart ausstehend", string.Join(", ", pending.Select(L.T)) + L.T(" – Updates werden erst nach dem Neustart wirksam"), Level.Warn)
+            .WithFix("PC neu starten (Start → Ein/Aus → Neu starten)."));
         add("Updates", upd);
 
         // ---------------------------------------------------------------- Geräte
@@ -361,7 +414,9 @@ public static class SystemChecker
                 45 => (Level.Info, "nicht angeschlossen"),
                 _ => (Level.Warn, "Problem mit Code " + g.Key),
             };
-            dev.Add(new CheckItem(L.T(meaning), string.Join(", ", names), lvl));
+            dev.Add(new CheckItem(L.T(meaning), string.Join(", ", names), lvl).WithFix(g.Key == 28
+                ? "Chipsatz- und Mainboardtreiber von der Support-Seite des PC- bzw. Mainboard-Herstellers installieren (Intel: Chipset Device Software / „Intel Driver & Support Assistant“). Alternativ: Einstellungen → Windows Update → Erweiterte Optionen → Optionale Updates → Treiberupdates."
+                : "Geräte-Manager (Win+X → Geräte-Manager) → Gerät rechts anklicken → „Treiber aktualisieren“; hilft das nicht, Gerät deinstallieren und mit „Nach geänderter Hardware suchen“ neu erkennen lassen. Bei USB-Geräten anderen Anschluss/Kabel probieren."));
         }
         if (problems.Count == 0) dev.Add(new CheckItem("Geräte-Manager", L.T("alle Geräte funktionieren"), Level.Ok));
         add("Geräte", dev);
@@ -377,7 +432,8 @@ public static class SystemChecker
                 double health = full.Value / design.Value;
                 bt.Add(new CheckItem("Akkuzustand", L.F("{0:0} % der ursprünglichen Kapazität", health * 100)
                     + (Num(bat, "cycles") is > 0 and var c ? L.F(" · {0:0} Ladezyklen", c) : ""),
-                    health < 0.6 ? Level.Bad : health < 0.8 ? Level.Warn : Level.Ok));
+                    health < 0.6 ? Level.Bad : health < 0.8 ? Level.Warn : Level.Ok)
+                    .WithFix("Akkutausch einplanen (Hersteller oder Fachhändler). Verlauf und Details: Eingabeaufforderung → powercfg /batteryreport."));
             }
             else bt.Add(new CheckItem("Akkuzustand", L.T("Kapazität nur mit Administratorrechten lesbar (oder: powercfg /batteryreport)"), Level.Info));
             add("Akku", bt);
@@ -388,8 +444,9 @@ public static class SystemChecker
         if (starts.Count > 0)
             add("Autostart", new List<CheckItem>
             {
-                new("Programme beim Anmelden", L.F("{0}: {1}", starts.Count, string.Join(", ", starts.Take(20))),
-                    starts.Count > 15 ? Level.Warn : Level.Info),
+                new CheckItem("Programme beim Anmelden", L.F("{0}: {1}", starts.Count, string.Join(", ", starts.Take(20))),
+                    starts.Count > 15 ? Level.Warn : Level.Info)
+                    .WithFix("Task-Manager (Strg+Umschalt+Esc) → Autostart-Apps: nicht benötigte Programme deaktivieren – der PC startet schneller und hat mehr Arbeitsspeicher frei."),
             });
     }
 
@@ -435,8 +492,9 @@ public static class SystemChecker
         var ver = await RunAsync("/usr/bin/sw_vers", "-productVersion", ct);
         var buildVer = await RunAsync("/usr/bin/sw_vers", "-buildVersion", ct);
         int major = int.TryParse((ver ?? "").Split('.')[0], out var mj) ? mj : 0;
-        sys.Add(new CheckItem("macOS", $"{ver} ({buildVer})", major == 0 ? Level.Info : major < 14 ? Level.Bad : major < 15 ? Level.Warn : Level.Ok));
-        if (major is > 0 and < 15) sys.Add(new CheckItem("Hinweis", L.T("Apple liefert Sicherheitsupdates nur für die aktuelle und die zwei vorherigen macOS-Versionen – Upgrade planen."), Level.Warn));
+        sys.Add(new CheckItem("macOS", $"{ver} ({buildVer})" + (major is > 0 and < 15 ? L.T(" – Apple liefert Sicherheitsupdates nur für die aktuelle und die zwei vorherigen macOS-Versionen") : ""),
+            major == 0 ? Level.Info : major < 14 ? Level.Bad : major < 15 ? Level.Warn : Level.Ok)
+            .WithFix("Systemeinstellungen → Allgemein → Softwareupdate → auf die aktuelle macOS-Version aktualisieren (vorher Time-Machine-Backup). Unterstützt der Mac sie nicht mehr: Ersatz einplanen."));
         var model = await RunAsync("/usr/sbin/sysctl", "-n hw.model", ct);
         var cpu = await RunAsync("/usr/sbin/sysctl", "-n machdep.cpu.brand_string", ct);
         var mem = await RunAsync("/usr/sbin/sysctl", "-n hw.memsize", ct);
@@ -446,11 +504,13 @@ public static class SystemChecker
         if (boot != null && Regex.Match(boot, @"sec = (\d+)") is { Success: true } bm)
         {
             var up = DateTime.UtcNow - DateTimeOffset.FromUnixTimeSeconds(long.Parse(bm.Groups[1].Value)).UtcDateTime;
-            sys.Add(new CheckItem("Laufzeit", L.F("seit {0}", Days(up)), up.TotalDays > 30 ? Level.Warn : Level.Ok));
+            sys.Add(new CheckItem("Laufzeit", L.F("seit {0}", Days(up)), up.TotalDays > 30 ? Level.Warn : Level.Ok)
+                .WithFix("Mac neu starten ( → Neustart) – manche Updates und Speicherfreigaben greifen erst danach."));
         }
         var swap = await RunAsync("/usr/sbin/sysctl", "-n vm.swapusage", ct);
         if (swap != null && Regex.Match(swap, @"used = ([\d.,]+)M") is { Success: true } sm && double.TryParse(sm.Groups[1].Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var used))
-            sys.Add(new CheckItem("Auslagerung (Swap)", L.F("{0:0} MB belegt", used), used > 4096 ? Level.Warn : Level.Ok));
+            sys.Add(new CheckItem("Auslagerung (Swap)", L.F("{0:0} MB belegt", used), used > 4096 ? Level.Warn : Level.Ok)
+                .WithFix("Arbeitsspeicher ist knapp: Aktivitätsanzeige → Speicher → speicherhungrige Apps beenden, Browser-Tabs schließen, Anmeldeobjekte reduzieren (Systemeinstellungen → Allgemein → Anmeldeobjekte)."));
         add("System", sys);
 
         add("Datenträger", DriveItems(new[] { new DriveInfo("/") }.Where(d => d.IsReady)));
@@ -458,19 +518,24 @@ public static class SystemChecker
         var sec = new List<CheckItem>();
         var fv = await RunAsync("/usr/bin/fdesetup", "status", ct);
         sec.Add(new CheckItem("FileVault", fv == null ? L.T(na) : fv.Contains("On") ? L.T("an") : L.T("AUS – bei Verlust des Mac sind alle Daten lesbar"),
-            fv == null ? Level.Info : fv.Contains("On") ? Level.Ok : Level.Bad));
+            fv == null ? Level.Info : fv.Contains("On") ? Level.Ok : Level.Bad)
+            .WithFix("Systemeinstellungen → Datenschutz und Sicherheit → FileVault → „Einschalten“. Den Wiederherstellungsschlüssel sicher aufbewahren oder im iCloud-Account hinterlegen."));
         var sip = await RunAsync("/usr/bin/csrutil", "status", ct);
         sec.Add(new CheckItem("Systemintegritätsschutz (SIP)", sip == null ? L.T(na) : sip.Contains("enabled") ? L.T("an") : L.T("AUS"),
-            sip == null ? Level.Info : sip.Contains("enabled") ? Level.Ok : Level.Bad));
+            sip == null ? Level.Info : sip.Contains("enabled") ? Level.Ok : Level.Bad)
+            .WithFix("Mac im Wiederherstellungsmodus starten (Apple Silicon: Ein/Aus gedrückt halten → Optionen; Intel: ⌘R), Terminal öffnen, „csrutil enable“ eingeben und neu starten."));
         var gk = await RunAsync("/usr/sbin/spctl", "--status", ct);
         sec.Add(new CheckItem("Gatekeeper", gk == null ? L.T(na) : gk.Contains("enabled") ? L.T("an") : L.T("AUS – Apps aus beliebigen Quellen werden ohne Prüfung gestartet"),
-            gk == null ? Level.Info : gk.Contains("enabled") ? Level.Ok : Level.Bad));
+            gk == null ? Level.Info : gk.Contains("enabled") ? Level.Ok : Level.Bad)
+            .WithFix("Terminal: „sudo spctl --master-enable“, danach unter Systemeinstellungen → Datenschutz und Sicherheit „App Store und verifizierte Entwickler“ wählen."));
         var fw = await RunAsync("/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate", ct);
         sec.Add(new CheckItem("Firewall", fw == null ? L.T(na) : fw.Contains("enabled") ? L.T("an") : L.T("aus – im Firmennetz/unterwegs einschalten"),
-            fw == null ? Level.Info : fw.Contains("enabled") ? Level.Ok : Level.Warn));
+            fw == null ? Level.Info : fw.Contains("enabled") ? Level.Ok : Level.Warn)
+            .WithFix("Systemeinstellungen → Netzwerk → Firewall einschalten."));
         var lastUpd = await RunAsync("/usr/bin/defaults", "read /Library/Preferences/com.apple.SoftwareUpdate LastFullSuccessfulDate", ct);
         if (lastUpd != null && DateTime.TryParse(lastUpd.Replace(" +0000", "Z"), out var lu))
-            sec.Add(new CheckItem("Softwareupdate", L.F("zuletzt erfolgreich geprüft vor {0}", Days(DateTime.Now - lu)), (DateTime.Now - lu).TotalDays > 30 ? Level.Warn : Level.Ok));
+            sec.Add(new CheckItem("Softwareupdate", L.F("zuletzt erfolgreich geprüft vor {0}", Days(DateTime.Now - lu)), (DateTime.Now - lu).TotalDays > 30 ? Level.Warn : Level.Ok)
+                .WithFix("Systemeinstellungen → Allgemein → Softwareupdate → nach Updates suchen und unter „Automatische Updates“ Sicherheitsupdates automatisch installieren lassen."));
         add("Sicherheit", sec);
 
         var power = await RunAsync("/usr/sbin/system_profiler", "SPPowerDataType -json", ct, 30000);
@@ -487,8 +552,9 @@ public static class SystemChecker
                     var cycles = Num(h, "sppower_battery_cycle_count");
                     add("Akku", new List<CheckItem>
                     {
-                        new("Akkuzustand", $"{cond}" + (cap != null ? L.F(" · {0} der ursprünglichen Kapazität", cap) : "") + (cycles is { } c ? L.F(" · {0:0} Ladezyklen", c) : ""),
-                            cond is "Good" or "Normal" ? Level.Ok : Level.Warn),
+                        new CheckItem("Akkuzustand", $"{cond}" + (cap != null ? L.F(" · {0} der ursprünglichen Kapazität", cap) : "") + (cycles is { } c ? L.F(" · {0:0} Ladezyklen", c) : ""),
+                            cond is "Good" or "Normal" ? Level.Ok : Level.Warn)
+                            .WithFix("Systemeinstellungen → Batterie → Batteriezustand ansehen; bei „Service empfohlen“ den Akku im Apple Store oder bei einem autorisierten Servicepartner tauschen lassen."),
                     });
                 }
             }
@@ -504,8 +570,10 @@ public static class SystemChecker
             int panics = files.Count(f => f.Contains("panic", StringComparison.OrdinalIgnoreCase));
             add("Stabilität (letzte 14 Tage)", new List<CheckItem>
             {
-                new("Kernel-Panics", panics == 0 ? L.T("keine") : panics.ToString(), panics == 0 ? Level.Ok : Level.Bad),
-                new("Programmabstürze", apps.Count == 0 ? L.T("keine") : string.Join(", ", apps.Select(g => $"{g.Key} ({g.Count()})")), apps.Sum(g => g.Count()) > 20 ? Level.Warn : Level.Info),
+                new CheckItem("Kernel-Panics", panics == 0 ? L.T("keine") : panics.ToString(), panics == 0 ? Level.Ok : Level.Bad)
+                    .WithFix("macOS aktualisieren, Peripherie (Docks, USB-Geräte) abziehen und prüfen, ob die Abstürze aufhören; Apple Diagnose starten (Apple Silicon: beim Start Ein/Aus gedrückt halten, dann ⌘D). Treten sie weiter auf: Apple Support."),
+                new CheckItem("Programmabstürze", apps.Count == 0 ? L.T("keine") : string.Join(", ", apps.Select(g => $"{g.Key} ({g.Count()})")), apps.Sum(g => g.Count()) > 20 ? Level.Warn : Level.Info)
+                    .WithFix("Häufig abstürzende Apps aktualisieren oder neu installieren."),
             });
         }
         catch { add("Stabilität (letzte 14 Tage)", new List<CheckItem> { new("Absturzberichte", L.T(na), Level.Info) }); }
@@ -522,7 +590,10 @@ public static class SystemChecker
             {
                 double pct = (double)d.AvailableFreeSpace / d.TotalSize;
                 list.Add(new CheckItem(d.Name, L.F("{0} frei von {1} ({2:0} %)", DiskAnalyzer.FormatSize(d.AvailableFreeSpace), DiskAnalyzer.FormatSize(d.TotalSize), pct * 100),
-                    pct < 0.05 || d.AvailableFreeSpace < 5_000_000_000 ? Level.Bad : pct < 0.15 ? Level.Warn : Level.Ok));
+                    pct < 0.05 || d.AvailableFreeSpace < 5_000_000_000 ? Level.Bad : pct < 0.15 ? Level.Warn : Level.Ok)
+                    .WithFix(OperatingSystem.IsMacOS()
+                        ? "Platz schaffen: Net-Stuff → Speicher-Checker zeigt, was den Platz belegt. Außerdem: Systemeinstellungen → Allgemein → Speicher → Empfehlungen (Papierkorb automatisch leeren, in iCloud speichern)."
+                        : "Platz schaffen: Net-Stuff → Speicher-Checker zeigt, was den Platz belegt, und schlägt Gefahrloses zum Löschen vor."));
             }
             catch { }
         }
@@ -550,7 +621,8 @@ public static class SystemChecker
                     + (dns.Count > 0 ? " · DNS " + string.Join(", ", dns) : "")
                     + (speed > 0 ? L.F(" · {0}", speed >= 1_000_000_000 ? $"{speed / 1e9:0.#} Gbit/s" : $"{speed / 1e6:0} Mbit/s") : ""),
                     apipa ? Level.Warn : Level.Info));
-                if (apipa) items.Add(new CheckItem(ni.Name, L.T("keine Adresse vom DHCP-Server erhalten (169.254.x.x)"), Level.Warn));
+                if (apipa) items.Add(new CheckItem(ni.Name, L.T("keine Adresse vom DHCP-Server erhalten (169.254.x.x)"), Level.Warn)
+                    .WithFix("Kabel bzw. WLAN-Verbindung prüfen, Router/DHCP-Server prüfen; Adresse neu anfordern (Windows: ipconfig /renew). Net-Stuff → DHCP-Test zeigt, ob ein DHCP-Server antwortet."));
             }
         }
         catch { }
@@ -571,7 +643,11 @@ public static class SystemChecker
         catch { }
         items.Add(new CheckItem("Internet", tcpOk && dnsOk ? L.T("erreichbar (DNS und HTTPS)")
             : tcpOk ? L.T("Verbindung ok, aber DNS-Auflösung schlägt fehl") : dnsOk ? L.T("DNS ok, aber keine HTTPS-Verbindung (Firewall/Proxy?)") : L.T("nicht erreichbar"),
-            tcpOk && dnsOk ? Level.Ok : Level.Bad));
+            tcpOk && dnsOk ? Level.Ok : Level.Bad)
+            .WithFix(tcpOk
+                ? "DNS-Server prüfen: in den Netzwerkeinstellungen den Router oder einen bekannten Resolver eintragen (z. B. 1.1.1.1). Net-Stuff → Resolver-Vergleich hilft bei der Auswahl."
+                : dnsOk ? "Firewall, Proxy oder Virenschutz blockieren HTTPS – Proxy-Einstellungen und Sicherheitssoftware prüfen."
+                : "Netzwerkkabel/WLAN, Router und Internetanschluss prüfen; Router neu starten. Net-Stuff → Ping und Traceroute zeigen, wo die Verbindung abbricht."));
         return items;
     }
 
@@ -585,9 +661,12 @@ public static class SystemChecker
             double s = Math.Abs(offset.Value.TotalSeconds);
             return new List<CheckItem>
             {
-                new("Systemuhr", L.F("Abweichung {0:0.0} s gegenüber {1}", offset.Value.TotalSeconds, server)
+                new CheckItem("Systemuhr", L.F("Abweichung {0:0.0} s gegenüber {1}", offset.Value.TotalSeconds, server)
                     + (s > 30 ? L.T(" – zu groß: Anmeldungen (Kerberos, 2FA-Codes) und Zertifikatsprüfungen können scheitern") : ""),
-                    s > 30 ? Level.Bad : s > 2 ? Level.Warn : Level.Ok),
+                    s > 30 ? Level.Bad : s > 2 ? Level.Warn : Level.Ok)
+                    .WithFix(OperatingSystem.IsMacOS()
+                        ? "Systemeinstellungen → Allgemein → Datum & Uhrzeit → „Uhrzeit und Datum automatisch einstellen“ einschalten."
+                        : "Einstellungen → Zeit und Sprache → Datum und Uhrzeit → „Uhrzeit automatisch festlegen“ einschalten und „Jetzt synchronisieren“ (als Administrator auch: w32tm /resync). In Domänen: Zeitdienst des Domänencontrollers prüfen."),
                 new("Zeitzone", TimeZoneInfo.Local.DisplayName),
             };
         }

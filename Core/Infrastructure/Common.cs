@@ -35,5 +35,15 @@ public class CheckItem
     public string Value { get; }
     public Level Level { get; }
 
+    /// <summary>Empfehlung zur Behebung (nur bei Warnung/Problem gesetzt), z. B. für die Liste „Empfehlungen“.</summary>
+    public string Fix { get; private set; }
+
+    /// <summary>Empfehlung anhängen – wird nur übernommen, wenn der Punkt eine Warnung oder ein Problem ist.</summary>
+    public CheckItem WithFix(string fix)
+    {
+        if (Level is Level.Warn or Level.Bad && !string.IsNullOrEmpty(fix)) Fix = L.T(fix);
+        return this;
+    }
+
     public override string ToString() => $"[{Level}] {Name}: {Value}";
 }
