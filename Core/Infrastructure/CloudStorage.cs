@@ -95,12 +95,18 @@ public static class CloudStorage
     public static CloudProvider ChooseAutomatically(IReadOnlyList<CloudProvider> providers) =>
         providers.FirstOrDefault(p => p.HasData) ?? providers.FirstOrDefault();
 
+    /// <summary>
+    /// Ordner anlegen und prüfen, ob er wirklich lesbar ist. In der Mac-Sandbox meldet <see cref="Directory.Exists"/>
+    /// einen vom Nutzer gewählten Ordner auch ohne geöffnete Freigabe als vorhanden – erst das Lesen scheitert.
+    /// </summary>
     private static bool TryCreate(string dir)
     {
         try
         {
             Directory.CreateDirectory(dir);
-            return Directory.Exists(dir);
+            using var e = Directory.EnumerateFileSystemEntries(dir).GetEnumerator();
+            e.MoveNext();
+            return true;
         }
         catch { return false; }
     }

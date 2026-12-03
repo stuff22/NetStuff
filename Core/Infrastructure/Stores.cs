@@ -145,10 +145,16 @@ public static class ProjectStore
     private static List<Project> LoadAll()
     {
         var dir = Dir;
-        Directory.CreateDirectory(dir);
-        CloudStorage.RequestDownloads(dir);
         var list = new List<(Project P, DateTime Time)>();
-        foreach (var f in Directory.GetFiles(dir, "*.json"))
+        string[] files;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            CloudStorage.RequestDownloads(dir);
+            files = Directory.GetFiles(dir, "*.json");
+        }
+        catch { files = Array.Empty<string>(); }   // Ordner nicht lesbar (z. B. Freigabe noch nicht geöffnet) – nicht abstürzen
+        foreach (var f in files)
         {
             try
             {
