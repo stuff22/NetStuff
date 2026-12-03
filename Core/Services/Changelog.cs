@@ -16,7 +16,7 @@ public static class Changelog
 {
     public static readonly ChangeVersion[] Versions =
     {
-        new("1.1.12", null, "Empfehlungen im PC-System-Check und diese Seite",
+        new("1.1.12", new DateTime(2026, 12, 3), "Empfehlungen im PC-System-Check und diese Seite",
             new ChangeEntry("PC-System-Check: Empfehlungen",
                 "Zu jedem gefundenen Problem steht jetzt ganz oben eine konkrete Anleitung zur Behebung – mit Menüpfad oder Befehl, nach Dringlichkeit sortiert. Erkennt der Check die Ursache (z. B. einen geschädigten Intel-Prozessor), steht sie vor den Symptomen."),
             new ChangeEntry("Neues",
