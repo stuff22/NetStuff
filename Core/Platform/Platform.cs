@@ -85,6 +85,12 @@ public static class Platform
     /// <summary>Gerätezustand für den System-Check (iOS). null = nicht verfügbar.</summary>
     public static Func<Services.DeviceHealth> DeviceHealth { get; set; }
 
+    /// <summary>
+    /// Läuft die App in der App-Sandbox (Mac App Store; iOS immer)? Dort sind Root-Rechte, Paketmitschnitt,
+    /// ARP-/Routingtabelle und viele Systemeinstellungen nicht zugänglich.
+    /// </summary>
+    public static bool IsSandboxed => OperatingSystem.IsIOS() || Environment.GetEnvironmentVariable("APP_SANDBOX_CONTAINER_ID") != null;
+
     public static bool HasArp => Arp != null;
     public static bool HasLldp => Lldp != null;
 }

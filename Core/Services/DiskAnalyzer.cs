@@ -656,9 +656,13 @@ public sealed class DiskAnalyzer
             catch { }
         }
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (Directory.Exists(home)) list.Add(new DiskLocation(home, L.T("Benutzerordner"), "Ordner", 0, 0));
+        // Mac App Store (Sandbox): HOME zeigt in den App-Container – den echten Benutzerordner anzeigen
+        // (die Schnellauswahl öffnet dort ohnehin den Auswahldialog)
+        int container = home.IndexOf("/Library/Containers/", StringComparison.Ordinal);
+        if (container > 0) home = home[..container];
+        if (Directory.Exists(home) || container > 0) list.Add(new DiskLocation(home, L.T("Benutzerordner"), "Ordner", 0, 0));
         var downloads = Path.Combine(home, "Downloads");
-        if (Directory.Exists(downloads)) list.Add(new DiskLocation(downloads, "Downloads", "Ordner", 0, 0));
+        if (Directory.Exists(downloads) || container > 0) list.Add(new DiskLocation(downloads, "Downloads", "Ordner", 0, 0));
         return list;
     }
 

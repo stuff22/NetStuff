@@ -2,6 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>de</string>
+    </array>
     <key>CFBundleName</key>
     <string>Net-Stuff</string>
     <key>CFBundleDisplayName</key>
@@ -13,9 +20,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>13</string>
+    <string>14</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.13</string>
+    <string>1.1.14</string>
     <key>CFBundleIconFile</key>
     <string>netstuff</string>
     <key>LSMinimumSystemVersion</key>
@@ -23,14 +30,14 @@
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.developer-tools</string>
     <key>ITSAppUsesNonExemptEncryption</key>
-    <false/>
+    <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Net-Stuff braucht den Standortzugriff, um WLAN-Namen (SSID) und Access-Point-Adressen (BSSID) anzuzeigen. macOS gibt diese Daten nur mit Standortfreigabe heraus. Der Standort selbst wird nicht verwendet.</string>
+    <string>Net-Stuff needs location access to show Wi-Fi network names (SSID) and access point addresses (BSSID). macOS only provides this data with location permission. Your location itself is not used or stored.</string>
     <key>NSLocationUsageDescription</key>
-    <string>Net-Stuff braucht den Standortzugriff, um WLAN-Namen (SSID) und Access-Point-Adressen (BSSID) anzuzeigen. Der Standort selbst wird nicht verwendet.</string>
+    <string>Net-Stuff needs location access to show Wi-Fi network names (SSID) and access point addresses (BSSID). Your location itself is not used or stored.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Net-Stuff braucht Zugriff auf das lokale Netzwerk, um Geräte, IP- und MAC-Adressen, Modelle und Seriennummern in deinem Netz zu finden und anzuzeigen (u. a. über Bonjour/mDNS und UPnP).</string>
+    <string>Net-Stuff needs access to your local network to find and show devices, IP and MAC addresses, models and serial numbers on your network (including via Bonjour/mDNS and UPnP).</string>
 </dict>
 </plist>

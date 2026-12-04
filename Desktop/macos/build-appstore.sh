@@ -75,6 +75,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 dotnet publish Desktop -c Release -r "$RID" --self-contained true -p:UseAppHost=true -o "$WORK/publish"
 cp -R "$WORK/publish/." "$APP/Contents/MacOS/"
 cp "$PLIST_SRC" "$APP/Contents/Info.plist"
+cp Desktop/macos/PrivacyInfo.xcprivacy "$APP/Contents/Resources/PrivacyInfo.xcprivacy"   # Privacy Manifest (Pflicht)
+cp -R Desktop/macos/de.lproj Desktop/macos/en.lproj "$APP/Contents/Resources/"   # Berechtigungstexte Deutsch/Englisch
 cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
 
 # createdump ist ein eigenes Hilfsprogramm von .NET; in der Sandbox unnötig und es würde eigene Berechtigungen brauchen

@@ -1,0 +1,4 @@
+/* Berechtigungstexte (Deutsch) – Grundsprache in Info.plist ist Englisch */
+"NSLocationWhenInUseUsageDescription" = "Net-Stuff braucht den Standortzugriff, um WLAN-Namen (SSID) und Access-Point-Adressen (BSSID) anzuzeigen. macOS gibt diese Daten nur mit Standortfreigabe heraus. Der Standort selbst wird nicht verwendet.";
+"NSLocationUsageDescription" = "Net-Stuff braucht den Standortzugriff, um WLAN-Namen (SSID) und Access-Point-Adressen (BSSID) anzuzeigen. Der Standort selbst wird nicht verwendet.";
+"NSLocalNetworkUsageDescription" = "Net-Stuff braucht Zugriff auf das lokale Netzwerk, um Geräte, IP- und MAC-Adressen, Modelle und Seriennummern in deinem Netz zu finden und anzuzeigen (u. a. über Bonjour/mDNS und UPnP).";

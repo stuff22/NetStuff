@@ -71,7 +71,7 @@ internal static class IosPlatform
                 SystemName = dev.SystemName,
                 SystemVersion = dev.SystemVersion,
                 MemoryBytes = (long)pi.PhysicalMemory,
-                Uptime = TimeSpan.FromSeconds(pi.SystemUptime),
+                // Uptime bewusst nicht: die Betriebszeit anzuzeigen ist kein zulässiger Grund im Privacy Manifest (SystemBootTime)
                 StorageFree = free,
                 StorageTotal = total,
                 BatteryLevel = dev.BatteryLevel >= 0 ? dev.BatteryLevel : null,

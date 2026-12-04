@@ -16,6 +16,12 @@ public static class Changelog
 {
     public static readonly ChangeVersion[] Versions =
     {
+        new("1.1.14", new DateTime(2026, 12, 4), "Vorbereitung für den App Store",
+            new ChangeEntry("Mac: LLDP/CDP und DHCP-Test nur außerhalb des App Store",
+                "Beide brauchen am Mac einen Paketmitschnitt mit Administratorrechten. Das erlaubt Apple im Mac App Store nicht – dort sind sie ausgeblendet. Die Windows-Version ist unverändert."),
+            new ChangeEntry("Berechtigungen auf Deutsch und Englisch",
+                "Die Erklärungen bei den Abfragen „Lokales Netzwerk“ und „Standort“ erscheinen jetzt in der Sprache des Systems.")),
+
         new("1.1.13", new DateTime(2026, 12, 4), "System-Check für Mac und iPhone/iPad",
             new ChangeEntry("System-Check (bisher PC-System-Check)",
                 "Heißt jetzt System-Check und prüft auf jedem Gerät, was dort wichtig ist. Mac: macOS-Version und Support, Arbeitsspeicher, Speicherplatz, Systemintegritätsschutz, Gatekeeper, Firewall, letztes Systemupdate und Stand des Schadsoftware-Schutzes (XProtect), Akku. iPhone/iPad: iOS-Version und Support, Speicherplatz, Gerätecode, Face ID/Touch ID, Ladestand, Stromsparmodus und Temperatur – jeweils mit Anleitung zur Behebung. Was Apple Apps nicht lesen lässt (z. B. FileVault), wird nicht mehr falsch gemeldet, sondern mit dem Ort zum Nachsehen angezeigt.")),

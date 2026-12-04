@@ -1,0 +1,2 @@
+/* Berechtigungstexte (Deutsch) – Grundsprache in Info.plist ist Englisch */
+"NSLocalNetworkUsageDescription" = "Net-Stuff prüft Geräte und Dienste in deinem lokalen Netzwerk (Ping, Netzwerkscanner, Port-Scan, SNMP, Wake-on-LAN) und fragt Router und Geräte nach Name, Modell, Seriennummer und MAC-Adresse (Bonjour/mDNS, UPnP).";

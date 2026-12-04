@@ -12,8 +12,8 @@
     <AssemblyName>NetStuff</AssemblyName>
     <ApplicationId>at.itstuff.netstuff</ApplicationId>
     <ApplicationTitle>Net-Stuff</ApplicationTitle>
-    <ApplicationDisplayVersion>1.1.13</ApplicationDisplayVersion>
-    <ApplicationVersion>14</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1.14</ApplicationDisplayVersion>
+    <ApplicationVersion>15</ApplicationVersion>
     <!-- Nur die SDK-Bibliotheken kürzen: JSON-Speicher, SNMP und Berichte arbeiten mit Reflection -->
     <MtouchLink>SdkOnly</MtouchLink>
     <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
@@ -29,6 +29,14 @@
   <Target Name="NetStuffStripXattrs" BeforeTargets="_CodesignAppBundle" Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$(AppBundleDir)' != ''">
     <Exec Command="xattr -cr &quot;$(AppBundleDir)&quot;" ContinueOnError="true" />
   </Target>
+
+  <ItemGroup>
+    <!-- Privacy Manifest (Pflicht im App Store) -->
+    <BundleResource Include="PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
+    <!-- Berechtigungstexte: Englisch in Info.plist, Deutsch hier; die Sprachordner bestimmen auch die Sprachen im App Store -->
+    <BundleResource Include="de.lproj/InfoPlist.strings" LogicalName="de.lproj/InfoPlist.strings" />
+    <BundleResource Include="en.lproj/InfoPlist.strings" LogicalName="en.lproj/InfoPlist.strings" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia.iOS" Version="12.2.0" />

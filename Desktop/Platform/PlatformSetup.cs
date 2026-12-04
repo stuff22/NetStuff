@@ -12,8 +12,13 @@ internal static class PlatformSetup
             NetStuff.Platform.Arp = new MacArpResolver();
             NetStuff.Platform.Wlan = new MacWlanScanner();
             NetStuff.Platform.Notifier = new MacNotifier();
-            NetStuff.Platform.Lldp = new TcpdumpLldpSource();
-            NetStuff.Platform.Capture = new TcpdumpCapture();
+            // Paketmitschnitt braucht Root (Kennwortdialog über osascript) – im Mac App Store verboten
+            // (Guideline 2.4.5) und in der Sandbox ohnehin blockiert
+            if (!NetStuff.Platform.IsSandboxed)
+            {
+                NetStuff.Platform.Lldp = new TcpdumpLldpSource();
+                NetStuff.Platform.Capture = new TcpdumpCapture();
+            }
         }
         else if (OperatingSystem.IsWindows())
         {

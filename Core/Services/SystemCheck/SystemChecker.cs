@@ -513,7 +513,7 @@ public static class SystemChecker
     {
         // Im Mac App Store läuft Net-Stuff in der App-Sandbox: fdesetup meldet dort fälschlich „Off“, Firewall-Werkzeug,
         // Update-Einstellungen und Absturzberichte sind gesperrt. system_profiler, sysctl, csrutil und spctl funktionieren.
-        bool sandbox = Environment.GetEnvironmentVariable("APP_SANDBOX_CONTAINER_ID") != null;
+        bool sandbox = Platform.IsSandboxed;
         var spText = await RunAsync("/usr/sbin/system_profiler",
             "SPSoftwareDataType SPHardwareDataType SPPowerDataType SPFirewallDataType SPInstallHistoryDataType -json -detailLevel mini", ct, 45000);
         JsonElement prof = default;
@@ -780,6 +780,8 @@ public static class SystemChecker
                 if (apipa) items.Add(new CheckItem(ni.Name, L.T("keine Adresse vom DHCP-Server erhalten (169.254.x.x)"), Level.Warn)
                     .WithFix(OperatingSystem.IsWindows()
                         ? "Kabel bzw. WLAN-Verbindung prüfen, Router/DHCP-Server prüfen; Adresse neu anfordern (ipconfig /renew). Net-Stuff → DHCP-Test zeigt, ob ein DHCP-Server antwortet."
+                        : OperatingSystem.IsMacOS() && Platform.IsSandboxed
+                        ? "Kabel bzw. WLAN-Verbindung prüfen, Router/DHCP-Server prüfen; Adresse neu anfordern: Systemeinstellungen → Netzwerk → Dienst → Details → TCP/IP → „DHCP-Lease erneuern“."
                         : OperatingSystem.IsMacOS()
                         ? "Kabel bzw. WLAN-Verbindung prüfen, Router/DHCP-Server prüfen; Adresse neu anfordern: Systemeinstellungen → Netzwerk → Dienst → Details → TCP/IP → „DHCP-Lease erneuern“. Net-Stuff → DHCP-Test zeigt, ob ein DHCP-Server antwortet."
                         : "WLAN-Verbindung prüfen, Router/DHCP-Server prüfen; Einstellungen → WLAN → (i) → „Lease erneuern“."));

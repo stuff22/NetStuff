@@ -58,7 +58,15 @@ public static class Tools
     /// </summary>
     private static readonly HashSet<string> NotOnIos = new() { "wlan", "survey", "lldp", "dhcp", "sitecopy", "diskusage" };
 
-    public static bool IsAvailable(ToolInfo t) => !(OperatingSystem.IsIOS() && NotOnIos.Contains(t.Key));
+    /// <summary>
+    /// Mac App Store (Sandbox): LLDP/CDP und DHCP-Test brauchen einen Paketmitschnitt mit Root-Rechten
+    /// (der System-DHCP-Client belegt Port 68) – Apple erlaubt keine Rechteanhebung (Guideline 2.4.5).
+    /// </summary>
+    private static readonly HashSet<string> NotInMacSandbox = new() { "lldp", "dhcp" };
+
+    public static bool IsAvailable(ToolInfo t) =>
+        !(OperatingSystem.IsIOS() && NotOnIos.Contains(t.Key))
+        && !(OperatingSystem.IsMacOS() && Platform.IsSandboxed && NotInMacSandbox.Contains(t.Key));
 
     /// <summary>Werkzeuge, die auf dieser Plattform angezeigt werden.</summary>
     public static IEnumerable<ToolInfo> Visible => All.Where(IsAvailable);
