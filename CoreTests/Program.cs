@@ -46,7 +46,7 @@ if (Array.IndexOf(args, "--cleanup") is var ci and >= 0 && ci + 1 < args.Length)
     return 0;
 }
 
-// PC-System-Check (liest nur): dotnet run --project CoreTests -- --syscheck
+// System-Check (liest nur): dotnet run --project CoreTests -- --syscheck
 // Blacklist-Check: dotnet run --project CoreTests -- --blacklist it-stuff.at
 if (args.Contains("--syscheck") || Array.IndexOf(args, "--blacklist") is >= 0)
 {

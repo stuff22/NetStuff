@@ -82,6 +82,9 @@ public static class Platform
     /// </summary>
     public static Func<Task<(byte[] Data, string Name)?>> PhotoPicker { get; set; }
 
+    /// <summary>Gerätezustand für den System-Check (iOS). null = nicht verfügbar.</summary>
+    public static Func<Services.DeviceHealth> DeviceHealth { get; set; }
+
     public static bool HasArp => Arp != null;
     public static bool HasLldp => Lldp != null;
 }

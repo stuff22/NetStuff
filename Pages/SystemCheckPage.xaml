@@ -5,7 +5,7 @@
                 xmlns:infra="clr-namespace:NetStuff.Infrastructure">
     <DockPanel>
         <StackPanel DockPanel.Dock="Top">
-            <TextBlock Text="PC-System-Check" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="System-Check" Style="{StaticResource PageTitle}" />
             <TextBlock Text="Zustand dieses Rechners auf einen Blick: Windows-Version und Support, Hardware, Datenträger, Virenschutz, Firewall, Secure Boot, Updates, Abstürze und Hardwarefehler der letzten 14 Tage, Problemgeräte, Akku, Autostart, Netzwerk und Uhrzeit. Liest nur – es wird nichts verändert." Style="{StaticResource PageSubtitle}" />
             <Border Style="{StaticResource Card}">
                 <WrapPanel>

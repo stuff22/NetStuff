@@ -9,10 +9,10 @@ using NetStuff.Infrastructure;
 namespace NetStuff.Services;
 
 /// <summary>
-/// PC-System-Check: Zustand des eigenen Rechners auf einen Blick – System, Hardware, Datenträger, Sicherheit,
+/// System-Check: Zustand des eigenen Geräts auf einen Blick – System, Hardware, Datenträger, Sicherheit,
 /// Updates, Stabilität (Abstürze, Hardwarefehler), Geräte, Akku, Autostart, Netzwerk und Uhrzeit.
 /// Windows: ein PowerShell-Lauf (nur lesend, ohne Administratorrechte) liefert die Daten als JSON;
-/// macOS: Systembefehle (sw_vers, sysctl, fdesetup …). Bewertet wird hier im Kern.
+/// macOS: Systembefehle (system_profiler, sw_vers, sysctl …), sandbox-tauglich; iOS: <see cref="DeviceHealth"/> der App. Bewertet wird hier im Kern.
 /// </summary>
 public static class SystemChecker
 {
@@ -36,6 +36,11 @@ public static class SystemChecker
         {
             sink.Status("Sammle Systemdaten …");
             await MacSections(Add, ct);
+        }
+        else if (Platform.DeviceHealth?.Invoke() is { } facts)
+        {
+            sink.Status("Sammle Gerätedaten …");
+            IosSections(facts, Add);
         }
         else
         {
@@ -70,8 +75,11 @@ public static class SystemChecker
             items.Add(new CheckItem(L.F("{0}. {1}", ++n, f.Name), f.Fix, f.Level));
         if (fixes.Count == 0 && bad + warn == 0)
             items.Add(new CheckItem("Empfehlungen", L.T("keine – das System ist in gutem Zustand"), Level.Ok));
-        return new CheckSection(L.F("Ergebnis und Empfehlungen für {0}", Environment.MachineName), items);
+        return new CheckSection(L.F("Ergebnis und Empfehlungen für {0}", DeviceName), items);
     }
+
+    /// <summary>Name des geprüften Geräts für Überschrift und Bericht (iOS liefert keinen Rechnernamen).</summary>
+    public static string DeviceName => OperatingSystem.IsIOS() ? L.F("dieses {0}", Platform.DeviceHealth?.Invoke()?.Kind ?? "Gerät") : Environment.MachineName;
 
     /* ================================================================== Windows */
 
@@ -479,27 +487,60 @@ public static class SystemChecker
             cts.CancelAfter(timeoutMs);
             try { await p.WaitForExitAsync(cts.Token); }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { try { p.Kill(true); } catch { } return null; }
-            return (await outTask).Trim();
+            var text = (await outTask).Trim();
+            return text.Length == 0 ? null : text;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { return null; }
     }
 
+    /// <summary>
+    /// Wie viele Hauptversionen hinter der aktuellen? Apple zählt seit 2025 nach Jahr (macOS 15 → 26, iOS 18 → 26),
+    /// die neue Version erscheint im September. <paramref name="lastClassic"/>: letzte Version vor der Umstellung.
+    /// </summary>
+    internal static int AppleVersionsBehind(int major, int lastClassic, DateTime? now = null)
+    {
+        var d = now ?? DateTime.Now;
+        int current = d.Month >= 10 ? d.Year - 1999 : d.Year - 2000;
+        int Norm(int v) => v >= 26 ? lastClassic + (v - 25) : v;
+        return Math.Max(0, Norm(current) - Norm(major));
+    }
+
+    private static DateTime? IsoDate(string s) =>
+        DateTime.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var d) ? d.ToLocalTime() : null;
+
     private static async Task MacSections(Action<string, List<CheckItem>> add, CancellationToken ct)
     {
-        const string na = "nicht lesbar (App-Sandbox)";
+        // Im Mac App Store läuft Net-Stuff in der App-Sandbox: fdesetup meldet dort fälschlich „Off“, Firewall-Werkzeug,
+        // Update-Einstellungen und Absturzberichte sind gesperrt. system_profiler, sysctl, csrutil und spctl funktionieren.
+        bool sandbox = Environment.GetEnvironmentVariable("APP_SANDBOX_CONTAINER_ID") != null;
+        var spText = await RunAsync("/usr/sbin/system_profiler",
+            "SPSoftwareDataType SPHardwareDataType SPPowerDataType SPFirewallDataType SPInstallHistoryDataType -json -detailLevel mini", ct, 45000);
+        JsonElement prof = default;
+        try { if (spText != null) prof = JsonDocument.Parse(spText).RootElement.Clone(); } catch { }
+        JsonElement First(string type) => Arr(prof, type).FirstOrDefault();
+
+        var sw = First("SPSoftwareDataType");
+        var hw = First("SPHardwareDataType");
+
+        // ------------------------------------------------------------ System
         var sys = new List<CheckItem>();
         var ver = await RunAsync("/usr/bin/sw_vers", "-productVersion", ct);
         var buildVer = await RunAsync("/usr/bin/sw_vers", "-buildVersion", ct);
         int major = int.TryParse((ver ?? "").Split('.')[0], out var mj) ? mj : 0;
-        sys.Add(new CheckItem("macOS", $"{ver} ({buildVer})" + (major is > 0 and < 15 ? L.T(" – Apple liefert Sicherheitsupdates nur für die aktuelle und die zwei vorherigen macOS-Versionen") : ""),
-            major == 0 ? Level.Info : major < 14 ? Level.Bad : major < 15 ? Level.Warn : Level.Ok)
+        int behind = major > 0 ? AppleVersionsBehind(major, 15) : 0;
+        sys.Add(new CheckItem("macOS", $"{ver} ({buildVer})"
+                + (behind >= 3 ? L.T(" – bekommt keine Sicherheitsupdates mehr") : behind == 2 ? L.T(" – Apple liefert Sicherheitsupdates nur für die aktuelle und die zwei vorherigen macOS-Versionen") : ""),
+                major == 0 ? Level.Info : behind >= 3 ? Level.Bad : behind == 2 ? Level.Warn : Level.Ok)
             .WithFix("Systemeinstellungen → Allgemein → Softwareupdate → auf die aktuelle macOS-Version aktualisieren (vorher Time-Machine-Backup). Unterstützt der Mac sie nicht mehr: Ersatz einplanen."));
-        var model = await RunAsync("/usr/sbin/sysctl", "-n hw.model", ct);
-        var cpu = await RunAsync("/usr/sbin/sysctl", "-n machdep.cpu.brand_string", ct);
+
         var mem = await RunAsync("/usr/sbin/sysctl", "-n hw.memsize", ct);
-        sys.Add(new CheckItem("Gerät", $"{model} · {cpu} · {Environment.ProcessorCount} " + L.T("Kerne")
-            + (long.TryParse(mem, out var mb) ? " · " + DiskAnalyzer.FormatSize(mb) + " RAM" : "")));
+        var chip = Str(hw, "chip_type") ?? await RunAsync("/usr/sbin/sysctl", "-n machdep.cpu.brand_string", ct);
+        var modelId = Str(hw, "machine_model") ?? await RunAsync("/usr/sbin/sysctl", "-n hw.model", ct);
+        var name = Str(hw, "machine_name");
+        sys.Add(new CheckItem("Gerät", (name != null ? $"{name} ({modelId})" : modelId) + $" · {chip} · {Environment.ProcessorCount} " + L.T("Kerne")
+            + (long.TryParse(mem, out var memBytes) ? " · " + DiskAnalyzer.FormatSize(memBytes) + " RAM" : "")));
+
         var boot = await RunAsync("/usr/sbin/sysctl", "-n kern.boottime", ct);
         if (boot != null && Regex.Match(boot, @"sec = (\d+)") is { Success: true } bm)
         {
@@ -507,60 +548,113 @@ public static class SystemChecker
             sys.Add(new CheckItem("Laufzeit", L.F("seit {0}", Days(up)), up.TotalDays > 30 ? Level.Warn : Level.Ok)
                 .WithFix("Mac neu starten ( → Neustart) – manche Updates und Speicherfreigaben greifen erst danach."));
         }
+
+        // Arbeitsspeicher: macOS lagert großzügig aus – maßgeblich ist der freie Anteil laut memory_pressure
+        var mp = await RunAsync("/usr/bin/memory_pressure", "-Q", ct);
+        int? free = mp != null && Regex.Match(mp, @"percentage:\s*(\d+)") is { Success: true } fm ? int.Parse(fm.Groups[1].Value) : null;
         var swap = await RunAsync("/usr/sbin/sysctl", "-n vm.swapusage", ct);
-        if (swap != null && Regex.Match(swap, @"used = ([\d.,]+)M") is { Success: true } sm && double.TryParse(sm.Groups[1].Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var used))
-            sys.Add(new CheckItem("Auslagerung (Swap)", L.F("{0:0} MB belegt", used), used > 4096 ? Level.Warn : Level.Ok)
+        double? swapMb = swap != null && Regex.Match(swap, @"used = ([\d.,]+)M") is { Success: true } sm
+            && double.TryParse(sm.Groups[1].Value, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var used) ? used : null;
+        if (free != null || swapMb != null)
+        {
+            var parts = new List<string>();
+            if (free != null) parts.Add(L.F("{0} % frei", free));
+            if (swapMb != null) parts.Add(L.F("ausgelagert (Swap): {0}", DiskAnalyzer.FormatSize((long)(swapMb.Value * 1048576))));
+            var lvl = free is < 10 ? Level.Bad : free is < 25 && swapMb > 4096 ? Level.Warn : free == null && swapMb > 8192 ? Level.Warn : Level.Ok;
+            sys.Add(new CheckItem("Arbeitsspeicher", string.Join(" · ", parts), lvl)
                 .WithFix("Arbeitsspeicher ist knapp: Aktivitätsanzeige → Speicher → speicherhungrige Apps beenden, Browser-Tabs schließen, Anmeldeobjekte reduzieren (Systemeinstellungen → Allgemein → Anmeldeobjekte)."));
+        }
         add("System", sys);
 
-        add("Datenträger", DriveItems(new[] { new DriveInfo("/") }.Where(d => d.IsReady)));
+        // ------------------------------------------------------------ Datenträger (APFS: System- und Datenvolume teilen sich den Platz)
+        var volName = Str(sw, "boot_volume") ?? "Macintosh HD";
+        add("Datenträger", DriveItems(new[] { new DriveInfo("/") }.Where(d => d.IsReady), _ => L.F("Startvolume „{0}“", volName)));
 
+        // ------------------------------------------------------------ Sicherheit
         var sec = new List<CheckItem>();
-        var fv = await RunAsync("/usr/bin/fdesetup", "status", ct);
-        sec.Add(new CheckItem("FileVault", fv == null ? L.T(na) : fv.Contains("On") ? L.T("an") : L.T("AUS – bei Verlust des Mac sind alle Daten lesbar"),
-            fv == null ? Level.Info : fv.Contains("On") ? Level.Ok : Level.Bad)
-            .WithFix("Systemeinstellungen → Datenschutz und Sicherheit → FileVault → „Einschalten“. Den Wiederherstellungsschlüssel sicher aufbewahren oder im iCloud-Account hinterlegen."));
-        var sip = await RunAsync("/usr/bin/csrutil", "status", ct);
-        sec.Add(new CheckItem("Systemintegritätsschutz (SIP)", sip == null ? L.T(na) : sip.Contains("enabled") ? L.T("an") : L.T("AUS"),
-            sip == null ? Level.Info : sip.Contains("enabled") ? Level.Ok : Level.Bad)
-            .WithFix("Mac im Wiederherstellungsmodus starten (Apple Silicon: Ein/Aus gedrückt halten → Optionen; Intel: ⌘R), Terminal öffnen, „csrutil enable“ eingeben und neu starten."));
-        var gk = await RunAsync("/usr/sbin/spctl", "--status", ct);
-        sec.Add(new CheckItem("Gatekeeper", gk == null ? L.T(na) : gk.Contains("enabled") ? L.T("an") : L.T("AUS – Apps aus beliebigen Quellen werden ohne Prüfung gestartet"),
-            gk == null ? Level.Info : gk.Contains("enabled") ? Level.Ok : Level.Bad)
-            .WithFix("Terminal: „sudo spctl --master-enable“, danach unter Systemeinstellungen → Datenschutz und Sicherheit „App Store und verifizierte Entwickler“ wählen."));
-        var fw = await RunAsync("/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate", ct);
-        sec.Add(new CheckItem("Firewall", fw == null ? L.T(na) : fw.Contains("enabled") ? L.T("an") : L.T("aus – im Firmennetz/unterwegs einschalten"),
-            fw == null ? Level.Info : fw.Contains("enabled") ? Level.Ok : Level.Warn)
-            .WithFix("Systemeinstellungen → Netzwerk → Firewall einschalten."));
-        var lastUpd = await RunAsync("/usr/bin/defaults", "read /Library/Preferences/com.apple.SoftwareUpdate LastFullSuccessfulDate", ct);
-        if (lastUpd != null && DateTime.TryParse(lastUpd.Replace(" +0000", "Z"), out var lu))
-            sec.Add(new CheckItem("Softwareupdate", L.F("zuletzt erfolgreich geprüft vor {0}", Days(DateTime.Now - lu)), (DateTime.Now - lu).TotalDays > 30 ? Level.Warn : Level.Ok)
-                .WithFix("Systemeinstellungen → Allgemein → Softwareupdate → nach Updates suchen und unter „Automatische Updates“ Sicherheitsupdates automatisch installieren lassen."));
-        add("Sicherheit", sec);
-
-        var power = await RunAsync("/usr/sbin/system_profiler", "SPPowerDataType -json", ct, 30000);
-        if (power != null)
+        const string fvFix = "Systemeinstellungen → Datenschutz und Sicherheit → FileVault → „Einschalten“. Den Wiederherstellungsschlüssel sicher aufbewahren oder im iCloud-Account hinterlegen.";
+        if (sandbox)
+            sec.Add(new CheckItem("FileVault", L.T("von Apps aus dem App Store nicht abfragbar – bitte unter Systemeinstellungen → Datenschutz und Sicherheit → FileVault nachsehen (sollte an sein)"), Level.Info));
+        else
         {
-            try
-            {
-                var root = JsonDocument.Parse(power).RootElement;
-                foreach (var e in root.GetProperty("SPPowerDataType").EnumerateArray())
-                {
-                    if (!e.TryGetProperty("sppower_battery_health_info", out var h)) continue;
-                    var cond = Str(h, "sppower_battery_health") ?? "";
-                    var cap = Str(h, "sppower_battery_health_maximum_capacity");
-                    var cycles = Num(h, "sppower_battery_cycle_count");
-                    add("Akku", new List<CheckItem>
-                    {
-                        new CheckItem("Akkuzustand", $"{cond}" + (cap != null ? L.F(" · {0} der ursprünglichen Kapazität", cap) : "") + (cycles is { } c ? L.F(" · {0:0} Ladezyklen", c) : ""),
-                            cond is "Good" or "Normal" ? Level.Ok : Level.Warn)
-                            .WithFix("Systemeinstellungen → Batterie → Batteriezustand ansehen; bei „Service empfohlen“ den Akku im Apple Store oder bei einem autorisierten Servicepartner tauschen lassen."),
-                    });
-                }
-            }
-            catch { }
+            var fv = await RunAsync("/usr/bin/fdesetup", "status", ct);
+            sec.Add(new CheckItem("FileVault", fv == null ? L.T("nicht lesbar") : fv.Contains("On") ? L.T("an") : L.T("AUS – bei Verlust des Mac sind alle Daten lesbar"),
+                fv == null ? Level.Info : fv.Contains("On") ? Level.Ok : Level.Bad).WithFix(fvFix));
         }
 
+        var sipText = Str(sw, "system_integrity") ?? await RunAsync("/usr/bin/csrutil", "status", ct);
+        if (sipText != null)
+        {
+            bool sipOn = sipText.Contains("enabled");
+            sec.Add(new CheckItem("Systemintegritätsschutz (SIP)", sipOn ? L.T("an") : L.T("AUS"), sipOn ? Level.Ok : Level.Bad)
+                .WithFix("Mac im Wiederherstellungsmodus starten (Apple Silicon: Ein/Aus gedrückt halten → Optionen; Intel: ⌘R), Terminal öffnen, „csrutil enable“ eingeben und neu starten."));
+        }
+
+        var gk = await RunAsync("/usr/sbin/spctl", "--status", ct);
+        if (gk != null)
+            sec.Add(new CheckItem("Gatekeeper", gk.Contains("enabled") ? L.T("an") : L.T("AUS – Apps aus beliebigen Quellen werden ohne Prüfung gestartet"),
+                    gk.Contains("enabled") ? Level.Ok : Level.Bad)
+                .WithFix("Terminal: „sudo spctl --master-enable“, danach unter Systemeinstellungen → Datenschutz und Sicherheit „App Store und verifizierte Entwickler“ wählen."));
+
+        var fwState = Str(First("SPFirewallDataType"), "spfirewall_globalstate");
+        if (fwState == null && !sandbox)
+        {
+            var fw = await RunAsync("/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate", ct);
+            fwState = fw == null ? null : fw.Contains("enabled") ? "limit" : "allow_all";
+        }
+        if (fwState != null)
+        {
+            bool fwOn = !fwState.EndsWith("allow_all");
+            bool stealth = Str(First("SPFirewallDataType"), "spfirewall_stealthenabled") == "Yes";
+            sec.Add(new CheckItem("Firewall",
+                    !fwOn ? L.T("aus – im Firmennetz/unterwegs einschalten")
+                    : (fwState.EndsWith("block_all") ? L.T("an, alle eingehenden Verbindungen blockiert") : L.T("an")) + (stealth ? L.T(" · Tarnmodus") : ""),
+                    fwOn ? Level.Ok : Level.Warn)
+                .WithFix("Systemeinstellungen → Netzwerk → Firewall einschalten."));
+        }
+        else sec.Add(new CheckItem("Firewall", L.T("nicht lesbar – Systemeinstellungen → Netzwerk → Firewall"), Level.Info));
+
+        // Updates: Installationsverlauf (auch in der Sandbox lesbar)
+        var apple = Arr(prof, "SPInstallHistoryDataType")
+            .Where(e => Str(e, "package_source") == "package_source_apple")
+            .Select(e => (Name: Str(e, "_name") ?? "", Date: IsoDate(Str(e, "install_date"))))
+            .Where(e => e.Date != null).ToList();
+        var lastOs = apple.Where(e => e.Name.StartsWith("macOS ")).MaxBy(e => e.Date);
+        if (lastOs.Date is { } osDate)
+        {
+            var age = DateTime.Now - osDate;
+            sec.Add(new CheckItem("Letztes Systemupdate", L.F("{0} am {1:d} (vor {2})", lastOs.Name, osDate, Days(age)), age.TotalDays > 90 ? Level.Warn : Level.Ok)
+                .WithFix("Systemeinstellungen → Allgemein → Softwareupdate → nach Updates suchen; unter „Automatische Updates“ alles einschalten."));
+        }
+        var lastXp = apple.Where(e => e.Name.StartsWith("XProtect") || e.Name.StartsWith("MRT") || e.Name.Contains("Security Response")).MaxBy(e => e.Date);
+        if (lastXp.Date is { } xpDate)
+        {
+            var age = DateTime.Now - xpDate;
+            sec.Add(new CheckItem("Schutz vor Schadsoftware (XProtect)", L.F("aktualisiert am {0:d} (vor {1})", xpDate, Days(age)), age.TotalDays > 45 ? Level.Warn : Level.Ok)
+                .WithFix("Systemeinstellungen → Allgemein → Softwareupdate → „Automatische Updates“ → „Sicherheitsmaßnahmen und Systemdateien installieren“ einschalten."));
+        }
+        add("Sicherheit und Updates", sec);
+
+        // ------------------------------------------------------------ Akku
+        foreach (var e in Arr(prof, "SPPowerDataType"))
+        {
+            var h = Get(e, "sppower_battery_health_info") ?? (Get(e, "sppower_battery_health") != null ? e : null);
+            if (h is not { } bh) continue;
+            var cond = Str(bh, "sppower_battery_health") ?? "";
+            var cap = Str(bh, "sppower_battery_health_maximum_capacity")?.Replace(' ', ' ');
+            var cycles = Num(bh, "sppower_battery_cycle_count");
+            bool good = cond is "Good" or "Normal" or "";
+            add("Akku", new List<CheckItem>
+            {
+                new CheckItem("Akkuzustand", (good ? L.T("normal") : cond) + (cap != null ? L.F(" · {0} der ursprünglichen Kapazität", cap) : "") + (cycles is { } c ? L.F(" · {0:0} Ladezyklen", c) : ""),
+                        good ? Level.Ok : Level.Warn)
+                    .WithFix("Systemeinstellungen → Batterie → Batteriezustand ansehen; bei „Service empfohlen“ den Akku im Apple Store oder bei einem autorisierten Servicepartner tauschen lassen."),
+            });
+            break;
+        }
+
+        // ------------------------------------------------------------ Stabilität (Absturzberichte – in der Sandbox gesperrt)
+        if (sandbox) return;
         var reports = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs", "DiagnosticReports");
         try
         {
@@ -576,12 +670,70 @@ public static class SystemChecker
                     .WithFix("Häufig abstürzende Apps aktualisieren oder neu installieren."),
             });
         }
-        catch { add("Stabilität (letzte 14 Tage)", new List<CheckItem> { new("Absturzberichte", L.T(na), Level.Info) }); }
+        catch { }
+    }
+
+    /* ================================================================== iOS / iPadOS */
+
+    private static void IosSections(DeviceHealth f, Action<string, List<CheckItem>> add)
+    {
+        string kind = f.Kind ?? "iPhone";
+        bool pad = kind == "iPad";
+        string os = f.SystemName is { Length: > 0 } sn ? sn : pad ? "iPadOS" : "iOS";
+
+        var sys = new List<CheckItem>();
+        int major = int.TryParse((f.SystemVersion ?? "").Split('.')[0], out var mj) ? mj : 0;
+        int behind = major > 0 ? AppleVersionsBehind(major, 18) : 0;
+        sys.Add(new CheckItem(os, (f.SystemVersion ?? "?")
+                + (behind >= 2 ? L.T(" – bekommt keine Sicherheitsupdates mehr") : behind == 1 ? L.T(" – nicht die aktuelle Hauptversion, nur noch eingeschränkt Sicherheitsupdates") : ""),
+                major == 0 ? Level.Info : behind >= 2 ? Level.Bad : behind == 1 ? Level.Warn : Level.Ok)
+            .WithFix(L.F("Einstellungen → Allgemein → Softwareupdate → auf die aktuelle Version aktualisieren und „Automatische Updates“ (inkl. Sicherheitsmaßnahmen) einschalten. Bietet das {0} keine neue Version mehr an: Ersatz einplanen.", kind)));
+        sys.Add(new CheckItem("Gerät", (f.Model is { Length: > 0 } id && id != kind ? $"{kind} ({id})" : kind) + (f.MemoryBytes is { } m ? $" · {DiskAnalyzer.FormatSize(m)} RAM" : "") + $" · {Environment.ProcessorCount} " + L.T("Kerne")));
+        if (f.Uptime is { } up)
+            sys.Add(new CheckItem("Laufzeit", L.F("seit {0}", Days(up)), up.TotalDays > 30 ? Level.Warn : Level.Ok)
+                .WithFix(L.F("{0} gelegentlich neu starten (Seitentaste und Lautstärketaste gedrückt halten → ausschalten) – manche Updates und Speicherfreigaben greifen erst danach.", kind)));
+        add("System", sys);
+
+        if (f.StorageTotal is > 0 && f.StorageFree is { } freeBytes)
+        {
+            long total = f.StorageTotal.Value;
+            double pct = (double)freeBytes / total;
+            add("Speicherplatz", new List<CheckItem>
+            {
+                new CheckItem(L.F("{0}-Speicher", kind), L.F("{0} frei von {1} ({2:0} %)", DiskAnalyzer.FormatSize(freeBytes), DiskAnalyzer.FormatSize(total), pct * 100),
+                        freeBytes < 2_000_000_000 || pct < 0.05 ? Level.Bad : freeBytes < 5_000_000_000 || pct < 0.10 ? Level.Warn : Level.Ok)
+                    .WithFix(L.F("Einstellungen → Allgemein → {0}-Speicher: Empfehlungen umsetzen (nicht verwendete Apps auslagern, große Videos und Anhänge löschen, Fotos in iCloud optimieren). Zu wenig Platz verhindert Updates.", kind)),
+            });
+        }
+
+        var sec = new List<CheckItem>();
+        if (f.PasscodeSet is { } pc)
+            sec.Add(new CheckItem("Gerätecode", pc ? L.T("eingerichtet – Daten sind verschlüsselt geschützt") : L.T("KEIN Code – bei Verlust sind alle Daten zugänglich"), pc ? Level.Ok : Level.Bad)
+                .WithFix("Einstellungen → Face ID & Code (bzw. Touch ID & Code) → „Code aktivieren“ – mindestens 6 Ziffern."));
+        if (f.Biometry is { Length: > 0 } bio)
+            sec.Add(new CheckItem(bio, f.BiometryNotEnrolled ? L.T("vorhanden, aber nicht eingerichtet") : L.T("eingerichtet"), f.BiometryNotEnrolled ? Level.Warn : Level.Ok)
+                .WithFix(L.F("Einstellungen → {0} & Code → {0} einrichten – schneller entsperren macht einen langen Gerätecode alltagstauglich.", bio)));
+        sec.Add(new CheckItem("Automatische Updates", L.T("von Apps nicht abfragbar – Einstellungen → Allgemein → Softwareupdate → Automatische Updates (alles einschalten)"), Level.Info));
+        add("Sicherheit", sec);
+
+        var power = new List<CheckItem>();
+        if (f.BatteryLevel is { } bl)
+            power.Add(new CheckItem("Ladestand", $"{bl * 100:0} %" + (f.BatteryCharging == true ? L.T(" · wird geladen") : ""),
+                bl < 0.1 && f.BatteryCharging != true ? Level.Warn : Level.Ok)
+                .WithFix(L.F("{0} laden.", kind)));
+        power.Add(new CheckItem("Stromsparmodus", f.LowPowerMode ? L.T("an – Hintergrundaktivität und Leistung sind reduziert") : L.T("aus"), f.LowPowerMode ? Level.Warn : Level.Ok)
+            .WithFix("Bei Messungen (Speedtest, Überwachung) den Stromsparmodus im Kontrollzentrum ausschalten – er drosselt Prozessor und Netzwerk."));
+        power.Add(new CheckItem("Temperatur", f.ThermalState switch { 0 => L.T("normal"), 1 => L.T("erhöht"), 2 => L.T("hoch – Leistung wird gedrosselt"), _ => L.T("kritisch") },
+                f.ThermalState >= 3 ? Level.Bad : f.ThermalState == 2 ? Level.Warn : Level.Ok)
+            .WithFix(L.F("{0} abkühlen lassen: aus der Sonne nehmen, Hülle abnehmen, nicht gleichzeitig laden und stark nutzen.", kind)));
+        if (!pad || f.BatteryLevel != null)
+            power.Add(new CheckItem("Akkuzustand", L.T("von Apps nicht abfragbar – Einstellungen → Batterie → Batteriezustand (unter 80 % Kapazität: Tausch empfehlenswert)"), Level.Info));
+        add("Akku und Temperatur", power);
     }
 
     /* ================================================================== gemeinsam */
 
-    private static List<CheckItem> DriveItems(IEnumerable<DriveInfo> drives)
+    private static List<CheckItem> DriveItems(IEnumerable<DriveInfo> drives, Func<DriveInfo, string> label = null)
     {
         var list = new List<CheckItem>();
         foreach (var d in drives)
@@ -589,7 +741,7 @@ public static class SystemChecker
             try
             {
                 double pct = (double)d.AvailableFreeSpace / d.TotalSize;
-                list.Add(new CheckItem(d.Name, L.F("{0} frei von {1} ({2:0} %)", DiskAnalyzer.FormatSize(d.AvailableFreeSpace), DiskAnalyzer.FormatSize(d.TotalSize), pct * 100),
+                list.Add(new CheckItem(label?.Invoke(d) ?? d.Name, L.F("{0} frei von {1} ({2:0} %)", DiskAnalyzer.FormatSize(d.AvailableFreeSpace), DiskAnalyzer.FormatSize(d.TotalSize), pct * 100),
                     pct < 0.05 || d.AvailableFreeSpace < 5_000_000_000 ? Level.Bad : pct < 0.15 ? Level.Warn : Level.Ok)
                     .WithFix(OperatingSystem.IsMacOS()
                         ? "Platz schaffen: Net-Stuff → Speicher-Checker zeigt, was den Platz belegt. Außerdem: Systemeinstellungen → Allgemein → Speicher → Empfehlungen (Papierkorb automatisch leeren, in iCloud speichern)."
@@ -605,15 +757,19 @@ public static class SystemChecker
         var items = new List<CheckItem>();
         try
         {
-            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up
-                         && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)))
+            var up = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up
+                         && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)).ToList();
+            // 169.254.x.x ist auf Direktverbindungen (iPhone per USB, Thunderbolt-Bridge, Kabel zwischen zwei Geräten) normal –
+            // ein Problem nur, wenn kein anderer Adapter ein Gateway hat
+            bool anyGateway = up.Any(n => { try { return n.GetIPProperties().GatewayAddresses.Any(g => !g.Address.Equals(IPAddress.Any) && g.Address.AddressFamily == AddressFamily.InterNetwork); } catch { return false; } });
+            foreach (var ni in up)
             {
                 var props = ni.GetIPProperties();
                 var v4 = props.UnicastAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork).Select(a => $"{a.Address}/{a.PrefixLength}").ToList();
                 if (v4.Count == 0) continue;
                 var gw = props.GatewayAddresses.Select(g => g.Address).Where(a => !a.Equals(IPAddress.Any)).Select(a => a.ToString()).ToList();
                 var dns = props.DnsAddresses.Select(a => a.ToString()).Take(3).ToList();
-                bool apipa = v4.Any(a => a.StartsWith("169.254."));
+                bool apipa = v4.All(a => a.StartsWith("169.254.")) && !anyGateway;
                 long speed = 0;
                 try { speed = ni.Speed; } catch { }
                 items.Add(new CheckItem(ni.Name, string.Join(", ", v4)
@@ -622,7 +778,11 @@ public static class SystemChecker
                     + (speed > 0 ? L.F(" · {0}", speed >= 1_000_000_000 ? $"{speed / 1e9:0.#} Gbit/s" : $"{speed / 1e6:0} Mbit/s") : ""),
                     apipa ? Level.Warn : Level.Info));
                 if (apipa) items.Add(new CheckItem(ni.Name, L.T("keine Adresse vom DHCP-Server erhalten (169.254.x.x)"), Level.Warn)
-                    .WithFix("Kabel bzw. WLAN-Verbindung prüfen, Router/DHCP-Server prüfen; Adresse neu anfordern (Windows: ipconfig /renew). Net-Stuff → DHCP-Test zeigt, ob ein DHCP-Server antwortet."));
+                    .WithFix(OperatingSystem.IsWindows()
+                        ? "Kabel bzw. WLAN-Verbindung prüfen, Router/DHCP-Server prüfen; Adresse neu anfordern (ipconfig /renew). Net-Stuff → DHCP-Test zeigt, ob ein DHCP-Server antwortet."
+                        : OperatingSystem.IsMacOS()
+                        ? "Kabel bzw. WLAN-Verbindung prüfen, Router/DHCP-Server prüfen; Adresse neu anfordern: Systemeinstellungen → Netzwerk → Dienst → Details → TCP/IP → „DHCP-Lease erneuern“. Net-Stuff → DHCP-Test zeigt, ob ein DHCP-Server antwortet."
+                        : "WLAN-Verbindung prüfen, Router/DHCP-Server prüfen; Einstellungen → WLAN → (i) → „Lease erneuern“."));
             }
         }
         catch { }
@@ -651,10 +811,10 @@ public static class SystemChecker
         return items;
     }
 
-    /// <summary>Uhrzeit per SNTP mit time.windows.com bzw. pool.ntp.org vergleichen – falsche Uhr stört Anmeldung, Zertifikate, 2FA.</summary>
+    /// <summary>Uhrzeit per SNTP mit time.windows.com (Mac/iOS: time.apple.com) bzw. pool.ntp.org vergleichen – falsche Uhr stört Anmeldung, Zertifikate, 2FA.</summary>
     private static async Task<List<CheckItem>> TimeItemsAsync(CancellationToken ct)
     {
-        foreach (var server in new[] { "time.windows.com", "pool.ntp.org" })
+        foreach (var server in OperatingSystem.IsWindows() ? new[] { "time.windows.com", "pool.ntp.org" } : new[] { "time.apple.com", "pool.ntp.org" })
         {
             var offset = await NtpOffsetAsync(server, ct);
             if (offset == null) continue;
@@ -664,7 +824,9 @@ public static class SystemChecker
                 new CheckItem("Systemuhr", L.F("Abweichung {0:0.0} s gegenüber {1}", offset.Value.TotalSeconds, server)
                     + (s > 30 ? L.T(" – zu groß: Anmeldungen (Kerberos, 2FA-Codes) und Zertifikatsprüfungen können scheitern") : ""),
                     s > 30 ? Level.Bad : s > 2 ? Level.Warn : Level.Ok)
-                    .WithFix(OperatingSystem.IsMacOS()
+                    .WithFix(OperatingSystem.IsIOS()
+                        ? "Einstellungen → Allgemein → Datum & Uhrzeit → „Automatisch einstellen“ einschalten."
+                        : OperatingSystem.IsMacOS()
                         ? "Systemeinstellungen → Allgemein → Datum & Uhrzeit → „Uhrzeit und Datum automatisch einstellen“ einschalten."
                         : "Einstellungen → Zeit und Sprache → Datum und Uhrzeit → „Uhrzeit automatisch festlegen“ einschalten und „Jetzt synchronisieren“ (als Administrator auch: w32tm /resync). In Domänen: Zeitdienst des Domänencontrollers prüfen."),
                 new("Zeitzone", TimeZoneInfo.Local.DisplayName),

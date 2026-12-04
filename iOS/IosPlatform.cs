@@ -1,5 +1,7 @@
 using CoreGraphics;
+using System.Runtime.InteropServices;
 using Foundation;
+using LocalAuthentication;
 using PhotosUI;
 using UIKit;
 using UniformTypeIdentifiers;
@@ -18,6 +20,87 @@ internal static class IosPlatform
         NetStuff.Platform.Notifier = new IosNotifier();
         NetStuff.Platform.UrlOpener = Open;
         NetStuff.Platform.PhotoPicker = PickPhoto;
+        NetStuff.Platform.DeviceHealth = ReadDeviceHealth;
+    }
+
+    /// <summary>Gerätezustand für den System-Check – nur öffentliche, ohne Rückfrage lesbare Werte.</summary>
+    private static NetStuff.Services.DeviceHealth ReadDeviceHealth()
+    {
+        NetStuff.Services.DeviceHealth facts = null;
+        void Read()
+        {
+            var dev = UIDevice.CurrentDevice;
+            var pi = NSProcessInfo.ProcessInfo;
+            dev.BatteryMonitoringEnabled = true;
+
+            long? free = null, total = null;
+            try
+            {
+                var home = NSUrl.FromFilename(NSFileManager.HomeDirectory);
+                if (home.TryGetResource(NSUrl.VolumeAvailableCapacityForImportantUsageKey, out var f) && f is NSNumber fn) free = fn.Int64Value;
+                if (home.TryGetResource(NSUrl.VolumeTotalCapacityKey, out var tt) && tt is NSNumber tn) total = tn.Int64Value;
+            }
+            catch { }
+
+            // Gerätecode: ohne Code schlägt schon die Prüfung mit „PasscodeNotSet“ fehl
+            bool? passcode = null;
+            string biometry = "";
+            bool notEnrolled = false;
+            try
+            {
+                using var ctx = new LAContext();
+                if (ctx.CanEvaluatePolicy(LAPolicy.DeviceOwnerAuthentication, out var err)) passcode = true;
+                else if (err != null) passcode = err.Code != (long)LAStatus.PasscodeNotSet;
+                bool bioOk = ctx.CanEvaluatePolicy(LAPolicy.DeviceOwnerAuthenticationWithBiometrics, out var bioErr);
+                biometry = ctx.BiometryType switch
+                {
+                    LABiometryType.FaceId => "Face ID",
+                    LABiometryType.TouchId => "Touch ID",
+                    LABiometryType.OpticId => "Optic ID",
+                    _ => "",
+                };
+                notEnrolled = !bioOk && bioErr?.Code == (long)LAStatus.BiometryNotEnrolled;
+            }
+            catch { }
+
+            var model = Environment.GetEnvironmentVariable("SIMULATOR_MODEL_IDENTIFIER") ?? Sysctl("hw.machine") ?? dev.Model;
+            facts = new NetStuff.Services.DeviceHealth
+            {
+                Kind = dev.UserInterfaceIdiom == UIUserInterfaceIdiom.Pad ? "iPad" : "iPhone",
+                Model = model,
+                SystemName = dev.SystemName,
+                SystemVersion = dev.SystemVersion,
+                MemoryBytes = (long)pi.PhysicalMemory,
+                Uptime = TimeSpan.FromSeconds(pi.SystemUptime),
+                StorageFree = free,
+                StorageTotal = total,
+                BatteryLevel = dev.BatteryLevel >= 0 ? dev.BatteryLevel : null,
+                BatteryCharging = dev.BatteryState == UIDeviceBatteryState.Unknown ? null : dev.BatteryState is UIDeviceBatteryState.Charging or UIDeviceBatteryState.Full,
+                LowPowerMode = pi.LowPowerModeEnabled,
+                ThermalState = (int)pi.ThermalState,
+                PasscodeSet = passcode,
+                Biometry = biometry,
+                BiometryNotEnrolled = notEnrolled,
+            };
+        }
+        if (NSThread.IsMain) Read(); else UIApplication.SharedApplication.InvokeOnMainThread(Read);
+        return facts;
+    }
+
+    [DllImport("libc")]
+    private static extern int sysctlbyname(string name, byte[] oldp, ref nint oldlenp, IntPtr newp, nint newlen);
+
+    private static string Sysctl(string name)
+    {
+        try
+        {
+            nint len = 0;
+            if (sysctlbyname(name, null, ref len, IntPtr.Zero, 0) != 0 || len <= 0) return null;
+            var buf = new byte[len];
+            if (sysctlbyname(name, buf, ref len, IntPtr.Zero, 0) != 0) return null;
+            return System.Text.Encoding.ASCII.GetString(buf, 0, (int)len).TrimEnd('\0');
+        }
+        catch { return null; }
     }
 
     /// <summary>

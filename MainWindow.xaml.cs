@@ -132,7 +132,7 @@ public partial class MainWindow : FluentWindow
 
             new("diskusage", "Speicher-Checker", "", "System", () => new DiskUsagePage(), "treesize festplatte ordner größe speicherplatz platz voll duplikate netzlaufwerk nas freigabe unc disk space aufräumen"),
             new("exif", "Exif-Checker", "", "System", () => new ExifPage(), "exif foto bild metadaten gps standort kamera heic jpeg xmp iptc datenschutz"),
-            new("syscheck", "PC-System-Check", "\uE770", "System", () => new SystemCheckPage(), "system pc computer zustand gesundheit health defender firewall bitlocker secure boot tpm updates bluescreen absturz whea treiber akku autostart"),
+            new("syscheck", "System-Check", "\uE770", "System", () => new SystemCheckPage(), "system pc computer zustand gesundheit health defender firewall bitlocker secure boot tpm updates bluescreen absturz whea treiber akku autostart"),
 
             new("news", "Neues", "\uE789", "", () => new NewsPage(), "neu changelog versionen änderungen what's new release notes"),
             new("settings", "Einstellungen", "", "", () => new SettingsPage(), "settings sprache language logo"),

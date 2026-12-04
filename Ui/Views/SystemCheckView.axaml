@@ -4,7 +4,7 @@
             x:Class="NetStuff.Ui.Views.SystemCheckView">
     <Grid RowDefinitions="Auto,Auto,*">
         <StackPanel>
-            <TextBlock Classes="PageTitle" Text="{l:T 'PC-System-Check'}" />
+            <TextBlock Classes="PageTitle" Text="{l:T 'System-Check'}" />
             <TextBlock x:Name="Subtitle" Classes="PageSubtitle" />
         </StackPanel>
 

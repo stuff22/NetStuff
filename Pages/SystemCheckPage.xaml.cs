@@ -4,7 +4,7 @@ using NetStuff.Services;
 
 namespace NetStuff.Pages;
 
-/// <summary>PC-System-Check – Logik in <see cref="SystemChecker"/>.</summary>
+/// <summary>System-Check – Logik in <see cref="SystemChecker"/>.</summary>
 public partial class SystemCheckPage : ToolPage
 {
     private PanelCheckSink _sink;

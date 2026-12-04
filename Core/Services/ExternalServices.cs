@@ -21,7 +21,7 @@ public static class ExternalServices
         ("Spamhaus, SpamCop, Barracuda, PSBL, UCEPROTECT, Mailspike, s5h, DroneBL", "Blacklist-Prüfung (Mail-Check)"),
         ("rund 40 DNS-Blacklists (Spamhaus, SpamCop, Barracuda, UCEPROTECT, Mailspike, NiX Spam, SURBL, URIBL, Nordspam …)", "Blacklist-Check – sendet die geprüften IP-Adressen und Domains als DNS-Abfrage"),
         ("Team Cymru (DNS)", "Provider/AS einer IP-Adresse (Blacklist-Check)"),
-        ("time.windows.com, pool.ntp.org", "Uhrzeitvergleich (PC-System-Check)"),
+        ("time.windows.com, time.apple.com, pool.ntp.org", "Uhrzeitvergleich (System-Check)"),
         ("speedtest.wtnet.de, ping.online.net, iperf3.moji.fr, iperf.par2.as49434.net", "öffentliche iPerf3-Server, nur wenn ausgewählt"),
     };
 

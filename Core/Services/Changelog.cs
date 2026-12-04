@@ -16,14 +16,18 @@ public static class Changelog
 {
     public static readonly ChangeVersion[] Versions =
     {
-        new("1.1.12", new DateTime(2026, 12, 3), "Empfehlungen im PC-System-Check und diese Seite",
-            new ChangeEntry("PC-System-Check: Empfehlungen",
+        new("1.1.13", null, "System-Check für Mac und iPhone/iPad",
+            new ChangeEntry("System-Check (bisher PC-System-Check)",
+                "Heißt jetzt System-Check und prüft auf jedem Gerät, was dort wichtig ist. Mac: macOS-Version und Support, Arbeitsspeicher, Speicherplatz, Systemintegritätsschutz, Gatekeeper, Firewall, letztes Systemupdate und Stand des Schadsoftware-Schutzes (XProtect), Akku. iPhone/iPad: iOS-Version und Support, Speicherplatz, Gerätecode, Face ID/Touch ID, Ladestand, Stromsparmodus und Temperatur – jeweils mit Anleitung zur Behebung. Was Apple Apps nicht lesen lässt (z. B. FileVault), wird nicht mehr falsch gemeldet, sondern mit dem Ort zum Nachsehen angezeigt.")),
+
+        new("1.1.12", new DateTime(2026, 12, 3), "Empfehlungen im System-Check und diese Seite",
+            new ChangeEntry("System-Check: Empfehlungen",
                 "Zu jedem gefundenen Problem steht jetzt ganz oben eine konkrete Anleitung zur Behebung – mit Menüpfad oder Befehl, nach Dringlichkeit sortiert. Erkennt der Check die Ursache (z. B. einen geschädigten Intel-Prozessor), steht sie vor den Symptomen."),
             new ChangeEntry("Neues",
                 "Diese Seite unter „Einstellungen“ erklärt die neuen Funktionen jeder Version. Nach einem Update öffnet sie sich einmal von selbst.")),
 
-        new("1.1.11", new DateTime(2026, 12, 3), "PC-System-Check und vollständiger Blacklist-Check",
-            new ChangeEntry("PC-System-Check (System)",
+        new("1.1.11", new DateTime(2026, 12, 3), "System-Check und vollständiger Blacklist-Check",
+            new ChangeEntry("System-Check (System)",
                 "Prüft den eigenen Rechner in etwa 20 Sekunden: Windows-Version und Support, Aktivierung, Hardware, Datenträger mit Zustand und BitLocker, Virenschutz, Firewall, Secure Boot, Updates, Bluescreens und Hardwarefehler der letzten 14 Tage, Problemgeräte, Akku, Autostart, Netzwerk und Uhrzeit. Auf dem Mac: FileVault, Systemintegritätsschutz, Gatekeeper, Firewall, Akku und Absturzberichte. Es wird nur gelesen, nichts verändert."),
             new ChangeEntry("Blacklist-Check (DNS & Domains)",
                 "Prüft eine IP-Adresse, Domain oder E-Mail-Adresse gegen rund 35 IP- und 4 Domain-Blacklists (Spamhaus, SpamCop, Barracuda, UCEPROTECT, NiX Spam, SURBL, URIBL …). Bei einer Domain werden alle Web- und Mailserver geprüft. Treffer zeigen Grund, Bedeutung und den Link zum Austragen; dazu Reverse-DNS und Provider. Abgeschaltete oder gesperrte Listen werden erkannt und führen nicht zu falschen Treffern.")),
