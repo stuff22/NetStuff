@@ -103,6 +103,8 @@
   "Ort": "Location",
   "Provider / AS": "Provider / AS",
   "Karte": "Map",
+  "Einstellungen öffnen auch bei defekter Festplatte": "Settings open even with a failing hard disk",
+  "Antwortet ein Laufwerk nicht, blockierte es bisher die Einstellungen und den ersten Start. Net-Stuff überspringt es jetzt nach zwei Sekunden.": "A drive that did not respond used to block the settings and the first start. Net-Stuff now skips it after two seconds.",
   "privates Netz": "private network",
   "Traceroute zu {0} [{1}] …": "Traceroute to {0} [{1}] …",
   "Standorte werden ermittelt …": "Looking up locations …",

@@ -621,40 +621,7 @@ public sealed class DiskAnalyzer
     /// <summary>Laufwerke, Netzlaufwerke und häufige Ordner zur Schnellauswahl.</summary>
     public static List<DiskLocation> Locations()
     {
-        var list = new List<DiskLocation>();
-        foreach (var d in SafeDrives())
-        {
-            try
-            {
-                string kind = d.DriveType switch
-                {
-                    DriveType.Network => "Netzlaufwerk",
-                    DriveType.Removable => "Wechseldatenträger",
-                    DriveType.Fixed => "Lokales Laufwerk",
-                    _ => null,
-                };
-                if (OperatingSystem.IsWindows())
-                {
-                    if (kind == null || !d.IsReady) continue;
-                    var label = d.VolumeLabel;
-                    if (d.DriveType == DriveType.Network) label = NetworkShareOf(d.Name) ?? label;
-                    list.Add(new DiskLocation(d.Name, label, kind, d.TotalSize, d.AvailableFreeSpace));
-                }
-                else
-                {
-                    var name = d.Name;
-                    if (!d.IsReady) continue;
-                    bool net = IsNetworkFormat(d.DriveFormat);
-                    if (name == "/") list.Add(new DiskLocation("/", OperatingSystem.IsMacOS() ? "Macintosh HD" : L.T("System"), "Lokales Laufwerk", d.TotalSize, d.AvailableFreeSpace));
-                    else if (name.StartsWith("/Volumes/") || name.StartsWith("/media/") || name.StartsWith("/mnt/") || net)
-                    {
-                        if (IsLink(name)) continue;
-                        list.Add(new DiskLocation(name, Path.GetFileName(name.TrimEnd('/')), net ? "Netzlaufwerk" : "Laufwerk", d.TotalSize, d.AvailableFreeSpace));
-                    }
-                }
-            }
-            catch { }
-        }
+        var list = Drives.Query(LocationOf, 12000);   // läuft im Hintergrund; schlafende NAS brauchen einige Sekunden
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         // Mac App Store (Sandbox): HOME zeigt in den App-Container – den echten Benutzerordner anzeigen
         // (die Schnellauswahl öffnet dort ohnehin den Auswahldialog)
@@ -666,9 +633,35 @@ public sealed class DiskAnalyzer
         return list;
     }
 
-    private static DriveInfo[] SafeDrives()
+    private static DiskLocation LocationOf(DriveInfo d)
     {
-        try { return DriveInfo.GetDrives(); } catch { return Array.Empty<DriveInfo>(); }
+        string kind = d.DriveType switch
+        {
+            DriveType.Network => "Netzlaufwerk",
+            DriveType.Removable => "Wechseldatenträger",
+            DriveType.Fixed => "Lokales Laufwerk",
+            _ => null,
+        };
+        if (OperatingSystem.IsWindows())
+        {
+            if (kind == null || !d.IsReady) return null;
+            var label = d.VolumeLabel;
+            if (d.DriveType == DriveType.Network) label = NetworkShareOf(d.Name) ?? label;
+            return new DiskLocation(d.Name, label, kind, d.TotalSize, d.AvailableFreeSpace);
+        }
+        else
+        {
+            var name = d.Name;
+            if (!d.IsReady) return null;
+            bool net = IsNetworkFormat(d.DriveFormat);
+            if (name == "/") return new DiskLocation("/", OperatingSystem.IsMacOS() ? "Macintosh HD" : L.T("System"), "Lokales Laufwerk", d.TotalSize, d.AvailableFreeSpace);
+            if (name.StartsWith("/Volumes/") || name.StartsWith("/media/") || name.StartsWith("/mnt/") || net)
+            {
+                if (IsLink(name)) return null;
+                return new DiskLocation(name, Path.GetFileName(name.TrimEnd('/')), net ? "Netzlaufwerk" : "Laufwerk", d.TotalSize, d.AvailableFreeSpace);
+            }
+        }
+        return null;
     }
 
     /// <summary>Speicherplatz des Laufwerks bzw. der Freigabe, auf der der Ordner liegt (auch UNC).</summary>

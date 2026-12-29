@@ -1058,6 +1058,28 @@ public static class CoreSelfTest
             return $"{old.Value} (Warnung) · selbst signiert im eigenen Netz ohne Warnung";
         });
 
+        await T("Laufwerke: hängendes wird übersprungen", () =>
+        {
+            using var release = new ManualResetEventSlim();
+            int calls = 0;
+            string Read(string n)
+            {
+                if (n == "test-defekt") { Interlocked.Increment(ref calls); release.Wait(); }
+                if (n == "test-fehler") throw new IOException();
+                return n;
+            }
+            var names = new[] { "test-a", "test-defekt", "test-fehler", "test-b" };
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var first = Drives.Query(names, Read, 300);
+            var firstMs = sw.ElapsedMilliseconds;
+            var second = Drives.Query(names, Read, 5000);   // hängt noch: sofort überspringen, nicht erneut zugreifen
+            var secondMs = sw.ElapsedMilliseconds - firstMs;
+            release.Set();
+            if (string.Join(",", first) != "test-a,test-b" || string.Join(",", second) != "test-a,test-b") throw new Exception(string.Join(",", first) + " / " + string.Join(",", second));
+            if (firstMs > 3000 || secondMs > 3000 || calls != 1) throw new Exception($"{firstMs} ms, {secondMs} ms, {calls} Zugriffe");
+            return Task.FromResult($"{firstMs} ms, danach {secondMs} ms");
+        });
+
         // Ubiquiti-Discovery: echte Antwort einer UNAS Pro (gekürzt)
         await T("Ubiquiti-Discovery", () =>
         {
