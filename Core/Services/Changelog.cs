@@ -29,7 +29,11 @@ public static class Changelog
             new ChangeEntry("Netzwerkscanner: Vergleich mit dem letzten Scan",
                 "Nach jedem vollständigen Scan steht in der Spalte „Änderung“, welche Geräte neu sind, fehlen, wieder da sind, eine andere IP-Adresse haben oder einen neuen offenen Port. Die Scans bleiben nur auf diesem Gerät."),
             new ChangeEntry("SSH: Schnellverbindung kennt gespeicherte Hosts",
-                "Der Name eines gespeicherten Hosts genügt – Net-Stuff verbindet mit der gespeicherten Anmeldung.")),
+                "Der Name eines gespeicherten Hosts genügt – Net-Stuff verbindet mit der gespeicherten Anmeldung."),
+            new ChangeEntry("Einstellungen öffnen auch bei defekter Festplatte",
+                "Antwortet ein Laufwerk nicht, blockierte es bisher die Einstellungen und den ersten Start. Net-Stuff überspringt es jetzt nach zwei Sekunden."),
+            new ChangeEntry("Bedienung mit VoiceOver",
+                "Eingabefelder, Symbolknöpfe, Diagramme und Gerätekarten haben jetzt Namen, die VoiceOver vorliest.", On.Apple)),
 
         new("1.1.15", null, "Schutz vor Datenverlust und Abfragen nur auf Wunsch",
             new ChangeEntry("Schutz vor Datenverlust",

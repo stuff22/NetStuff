@@ -3,6 +3,7 @@
     <!-- Gemeinsame Stile (Gegenstück zu App.xaml der WPF-App) -->
     <Style Selector="TextBlock.PageTitle">
         <Setter Property="FontSize" Value="26" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,0,0,2" />
     </Style>

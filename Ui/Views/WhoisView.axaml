@@ -31,7 +31,7 @@
             <ScrollViewer Margin="0,0,12,0">
                 <StackPanel x:Name="SummaryPanel" />
             </ScrollViewer>
-            <TextBox Grid.Column="1" x:Name="RawBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+            <TextBox Grid.Column="1" x:Name="RawBox" AutomationProperties.Name="{l:T 'Rohdaten'}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                      FontFamily="Menlo, Consolas, monospace" FontSize="12.5" VerticalContentAlignment="Top" />
         </Grid>
     </Grid>

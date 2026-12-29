@@ -35,8 +35,8 @@
                     <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,6">
                         <TextBlock Text="{l:T 'Berichtseinträge'}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                            <Button Content="▲" Click="Up_Click" MinWidth="36" />
-                            <Button Content="▼" Click="Down_Click" MinWidth="36" />
+                            <Button Content="▲" ToolTip.Tip="{l:T 'Nach oben'}" Click="Up_Click" MinWidth="36" />
+                            <Button Content="▼" ToolTip.Tip="{l:T 'Nach unten'}" Click="Down_Click" MinWidth="36" />
                             <Button Content="{l:T 'Entfernen'}" Click="RemoveEntry_Click" />
                         </StackPanel>
                     </Grid>

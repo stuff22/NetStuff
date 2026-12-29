@@ -62,7 +62,9 @@ public partial class MainView
             var panel = new StackPanel { Spacing = 1 };
             panel.Children.Add(new TextBlock { Text = c.Title, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             panel.Children.Add(new TextBlock { Text = c.Detail, Classes = { "Status" }, Margin = new(0), TextTrimming = TextTrimming.CharacterEllipsis });
-            CommandList.Items.Add(new ListBoxItem { Content = panel, Tag = c, Padding = new(14, 7) });
+            var entry = new ListBoxItem { Content = panel, Tag = c, Padding = new(14, 7) };
+            Avalonia.Automation.AutomationProperties.SetName(entry, $"{c.Title}, {c.Detail}");
+            CommandList.Items.Add(entry);
         }
         CommandList.SelectedIndex = CommandList.ItemCount > 0 ? 0 : -1;
         CommandEmpty.IsVisible = CommandList.ItemCount == 0;

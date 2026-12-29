@@ -30,9 +30,9 @@
                             <TextBlock x:Name="ProjectLabel" Text="{l:T 'Projekt'}" Classes="Status" VerticalAlignment="Center" />
                             <ComboBox x:Name="ProjectBox" Width="230" PlaceholderText="{l:T '(kein Projekt)'}" />
                             <Button x:Name="ReportButton" Content="{l:T '+ Zum Bericht'}" Click="AddToReport_Click" />
-                            <Button x:Name="FavButton" Content="{l:T '★ Favorit'}" Click="Favorite_Click" />
+                            <Button x:Name="FavButton" AutomationProperties.Name="{l:T 'Favorit'}" Content="{l:T '★ Favorit'}" Click="Favorite_Click" />
                         </StackPanel>
-                        <TextBlock Grid.Column="2" x:Name="ToolbarInfo" Classes="Status" Margin="14,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" x:Name="ToolbarInfo" AutomationProperties.LiveSetting="Polite" Classes="Status" Margin="14,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <Button Grid.Column="4" x:Name="CommandButton" Content="›_" MinWidth="36" Margin="0,0,8,0" Click="Command_Click" />
                         <Button Grid.Column="5" x:Name="ThemeButton" Content="◐" ToolTip.Tip="{l:T 'Hell / Dunkel umschalten'}" Click="Theme_Click" MinWidth="36" />
                     </Grid>

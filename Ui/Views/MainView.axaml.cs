@@ -21,6 +21,7 @@ public partial class MainView : UserControl
 
     public MainView()
     {
+        Accessibility.Register();
         InitializeComponent();
         InitCommands();
         BuildNav("");

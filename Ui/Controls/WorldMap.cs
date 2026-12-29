@@ -223,6 +223,8 @@ public class WorldMap : Control
         new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface(FontFamily.Default, FontStyle.Normal, bold ? FontWeight.SemiBold : FontWeight.Normal), size, brush);
 
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Infrastructure.DescribedPeer(this, () => L.T("Karte"));
+
     public override void Render(DrawingContext dc)
     {
         double w = Bounds.Width, h = Bounds.Height;

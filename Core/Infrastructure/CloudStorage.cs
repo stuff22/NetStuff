@@ -227,19 +227,10 @@ public static class CloudStorage
     private static IEnumerable<string> GoogleDriveFolders(string home)
     {
         var result = new List<string>();
-        try
-        {
-            foreach (var d in DriveInfo.GetDrives())
-            {
-                if (d.DriveType != DriveType.Fixed) continue;   // Netzlaufwerke nicht anfassen (können hängen)
-                foreach (var sub in new[] { "My Drive", "Meine Ablage" })
-                {
-                    var p = Path.Combine(d.RootDirectory.FullName, sub);
-                    if (Directory.Exists(p)) result.Add(p);
-                }
-            }
-        }
-        catch { }
+        // Netzlaufwerke nicht anfassen; defekte Festplatten überspringt Drives
+        foreach (var found in Drives.Query(d => d.DriveType != DriveType.Fixed ? null
+                     : new[] { "My Drive", "Meine Ablage" }.Select(sub => Path.Combine(d.Name, sub)).Where(Directory.Exists).ToList()))
+            result.AddRange(found);
         result.Add(Path.Combine(home, "Google Drive"));
         return result;
     }

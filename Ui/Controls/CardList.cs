@@ -67,6 +67,10 @@ public class CardList : ItemsControl
             foreach (var c in ItemsPanelRoot.Children) c.Width = w;
     }
 
+    protected override Control CreateContainerForItemOverride(object item, int index, object recycleKey) => new CardContainer(this);
+
+    internal void Invoke(object item) => ItemTapped?.Invoke(item);
+
     protected override void PrepareContainerForItemOverride(Control container, object item, int index)
     {
         base.PrepareContainerForItemOverride(container, item, index);
@@ -78,4 +82,11 @@ public class CardList : ItemsControl
         base.OnApplyTemplate(e);
         UpdateColumns();
     }
+}
+
+/// <summary>Hülle einer Karte – für Screenreader als Knopf bedienbar.</summary>
+public sealed class CardContainer(CardList list) : ContentPresenter
+{
+    internal void Invoke() => list.Invoke(Content);
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Infrastructure.CardPeer(this);
 }

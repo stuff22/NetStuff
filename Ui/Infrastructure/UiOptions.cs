@@ -31,6 +31,15 @@ public static class UiOptions
     /// <summary>Test: Befehlszeile mit diesem Text öffnen („--command "ping nas"“); mit --run den ersten Vorschlag ausführen.</summary>
     public static string Command { get; private set; }
 
+    /// <summary>Test: Beschriftungen für Screenreader prüfen und Ergebnis in diese Datei schreiben, dann beenden („--a11y datei.txt“).</summary>
+    public static string A11y { get; private set; }
+
+    /// <summary>Zu --a11y: Speicher-Checker auslassen, weil er alle Laufwerke abfragt („--nodrives“, z. B. bei einer defekten Festplatte).</summary>
+    public static bool NoDrives { get; private set; }
+
+    /// <summary>Zu --a11y: nur Teil n von m („--part 1/4“).</summary>
+    public static (int N, int Of) Part { get; private set; } = (1, 1);
+
     public static void Parse(string[] args)
     {
         string Arg(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
@@ -43,6 +52,10 @@ public static class UiOptions
         DataDir = Arg("--datadir");
         Cloud = Arg("--cloud");
         Command = Arg("--command");
+        A11y = Arg("--a11y");
+        NoDrives = args.Contains("--nodrives");
+        var part = Arg("--part")?.Split('/');
+        if (part?.Length == 2 && int.TryParse(part[0], out var n) && int.TryParse(part[1], out var of) && n >= 1 && n <= of) Part = (n, of);
         Report = args.Contains("--report");
         if (int.TryParse(Arg("--card"), out var card)) Card = card;
         if (int.TryParse(Arg("--tab"), out var tab)) Tab = tab;

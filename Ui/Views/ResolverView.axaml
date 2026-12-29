@@ -47,7 +47,7 @@
                 <DataGridTemplateColumn Header="" Width="44">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="s:ResolverRow">
-                            <CheckBox IsChecked="{ReflectionBinding Enabled, Mode=TwoWay}" HorizontalAlignment="Center" MinWidth="0" Padding="0" />
+                            <CheckBox IsChecked="{ReflectionBinding Enabled, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}" HorizontalAlignment="Center" MinWidth="0" Padding="0" />
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
