@@ -91,7 +91,7 @@ public partial class MainWindow : FluentWindow
         // (und jede Minute, solange es aktiv ist)
         var cloudTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         cloudTimer.Tick += (_, _) => Infrastructure.CloudStorage.Refresh();
-        Activated += (_, _) => { Infrastructure.CloudStorage.Refresh(); cloudTimer.Start(); };
+        Activated += (_, _) => { Infrastructure.CloudStorage.Refresh(); cloudTimer.Start(); UpdateVpnIndicator(); };
         Deactivated += (_, _) => cloudTimer.Stop();
 
         _items = new List<NavItem>
@@ -133,6 +133,7 @@ public partial class MainWindow : FluentWindow
             new("diskusage", "Speicher-Checker", "", "System", () => new DiskUsagePage(), "treesize festplatte ordner größe speicherplatz platz voll duplikate netzlaufwerk nas freigabe unc disk space aufräumen"),
             new("exif", "Exif-Checker", "", "System", () => new ExifPage(), "exif foto bild metadaten gps standort kamera heic jpeg xmp iptc datenschutz"),
             new("syscheck", "System-Check", "\uE770", "System", () => new SystemCheckPage(), "system pc computer zustand gesundheit health defender firewall bitlocker secure boot tpm updates bluescreen absturz whea treiber akku autostart"),
+            new("privacy", "VPN & Datenschutz", "\uE72E", "System", () => new PrivacyPage(), "vpn datenschutz privacy anonym tunnel wireguard openvpn mullvad nordvpn proton tailscale zerotier dns leck leak ipv6 ausgang exit öffentliche ip verschleiern"),
 
             new("news", "Neues", "\uE789", "", () => new NewsPage(), "neu changelog versionen änderungen what's new release notes"),
             new("settings", "Einstellungen", "", "", () => new SettingsPage(), "settings sprache language logo"),
@@ -160,6 +161,7 @@ public partial class MainWindow : FluentWindow
                 default: ApplicationThemeManager.ApplySystemTheme(); break;
             }
             UpdateThemeLabel();
+            UpdateVpnIndicator();
             if (!HandleStartArgs())
             {
                 Open("dashboard");
@@ -392,6 +394,21 @@ public partial class MainWindow : FluentWindow
 
     private void Settings_Click(object sender, RoutedEventArgs e) => Open("settings");
     private void News_Click(object sender, RoutedEventArgs e) => Open("news");
+
+    private void Vpn_Click(object sender, RoutedEventArgs e) => Open("privacy");
+
+    /// <summary>Symbol oben rechts: grün bei aktivem VPN-Tunnel, grau sonst – nur lokal, ohne Netzabfrage.</summary>
+    public void UpdateVpnIndicator()
+    {
+        var tunnels = Services.PrivacyStatus.ActiveTunnels();
+        bool active = tunnels.Count > 0;
+        VpnGlyph.Text = active ? "\uEA18" : "\uE785";
+        VpnGlyph.Foreground = new SolidColorBrush(active ? Palette.Ok : Color.FromRgb(0x8A, 0x90, 0x99));
+        VpnLabel.Text = L.T(active ? "VPN aktiv" : "Kein VPN");
+        VpnIndicator.ToolTip = active
+            ? L.F("VPN aktiv: {0}. Klicken für die Datenschutz-Prüfung.", string.Join(", ", tunnels.Select(t => t.Kind).Distinct()))
+            : L.T("Kein VPN-Tunnel aktiv. Klicken für die Datenschutz-Prüfung.");
+    }
 
     /* ------------------------------------------------------------------ Befehlszeile */
 
