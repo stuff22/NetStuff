@@ -1058,6 +1058,79 @@ public static class CoreSelfTest
             return $"{old.Value} (Warnung) · selbst signiert im eigenen Netz ohne Warnung";
         });
 
+        await T("Befehlszeile", () =>
+        {
+            var tools = new[] { "dashboard", "ping", "trace", "portscan", "speed", "monitor", "ssh", "netscan", "wlan", "survey", "dns", "domaincheck", "whois", "mail", "ssl", "http", "cms", "syscheck", "settings" }
+                .ToDictionary(k => k, k => k);
+            var targets = new List<NamedTarget>
+            {
+                new("Fritzbox", "192.168.178.1", "ping"), new("Server Büro", "admin@10.0.0.5:2222", "ssh"),
+                new("Webshop", "https://shop.example.com/de", "http"), new("Ping: 8.8.8.8", "8.8.8.8", "ping"),
+            };
+            var cases = new (string Input, string Tool, string Target, bool Run)[]
+            {
+                ("ping fritzbox", "ping", "192.168.178.1", true), ("Fritzbox anpingen", "ping", "192.168.178.1", true),
+                ("Starte bitte einen Ping auf Fritzbox.", "ping", "192.168.178.1", true), ("ping 1.1.1.1, 9.9.9.9", "ping", "1.1.1.1, 9.9.9.9", true),
+                ("ping nas", "ping", "nas", true), ("ping", "ping", "", false), ("ssh server büro", "ssh", "admin@10.0.0.5:2222", true),
+                ("ping server buero", "ping", "10.0.0.5", true), ("zertifikat it-stuff.at", "ssl", "it-stuff.at", true),
+                ("Zertifikat prüfen it-stuff.at", "ssl", "it-stuff.at", true), ("ssl webshop", "ssl", "shop.example.com", true),
+                ("http webshop", "http", "https://shop.example.com/de", true), ("webshop", "http", "https://shop.example.com/de", true),
+                ("Netzwerk scannen", "netscan", "", true), ("scan 10.1.0.0/24", "netscan", "10.1.0.0/24", true), ("öffne netzwerkscanner", "netscan", "", false),
+                ("wlan ausleuchtung", "survey", "", false), ("wlan", "wlan", "", true), ("System prüfen", "syscheck", "", true), ("dns prüfen", "dns", "", false),
+                ("dns öffnen it-stuff.at", "dns", "it-stuff.at", false), ("überwache fritzbox", "monitor", "192.168.178.1", false),
+                ("it-stuff.at", "ping", "it-stuff.at", true), ("https://it-stuff.at/x", "http", "https://it-stuff.at/x", true), ("zert", "ssl", "", false),
+                ("certificate example.com", "ssl", "example.com", true), ("connect server büro", "ssh", "admin@10.0.0.5:2222", true),
+            };
+            foreach (var (input, tool, target, run) in cases)
+            {
+                var c = CommandLine.Suggest(input, tools, targets).FirstOrDefault();
+                if (c?.Tool != tool || c.Target != target || c.Run != run) throw new Exception($"„{input}“ → {c?.Tool ?? "nichts"} „{c?.Target}“ Start={c?.Run}");
+            }
+            if (CommandLine.Suggest("stopp", tools, targets).First().Action != CommandAction.Stop || CommandLine.Suggest("zum Bericht", tools, targets).First().Action != CommandAction.Report)
+                throw new Exception("Stopp/Bericht");
+            foreach (var none in new[] { "Heute ist das Wetter schön", "qwertz uiop" })
+                if (CommandLine.Suggest(none, tools, targets) is { Count: > 0 } x) throw new Exception($"„{none}“ → {x[0].Title}");
+            if (CommandLine.Suggest("lldp", tools, targets).Count != 0) throw new Exception("nicht verfügbares Werkzeug vorgeschlagen");
+            if (CommandLine.Suggest("", tools, targets, [("ping", "a.at"), ("ping", "a.at"), ("speed", "")]) is not { Count: 2 }) throw new Exception("zuletzt verwendet");
+            return Task.FromResult($"{cases.Length} Befehle richtig verstanden");
+        });
+
+        await T("Scan-Vergleich", () =>
+        {
+            ScanHost H(string ip, string mac, string name = "", params int[] ports)
+            {
+                var h = new ScanHost { Address = System.Net.IPAddress.Parse(ip), Mac = mac, Hostname = name };
+                h.OpenPorts.AddRange(ports);
+                return h;
+            }
+            SeenNetwork Old(params SeenDevice[] d) => new() { Time = DateTime.Today.AddDays(-7), PortsChecked = true, Devices = d.ToList() };
+            var old = Old(new() { Ip = "10.0.0.1", Mac = "AA:00:00:00:00:01", Hostname = "router", Ports = { 80 } }, new() { Ip = "10.0.0.2", Mac = "AA:00:00:00:00:02" },
+                new() { Ip = "10.0.0.3", Mac = "AA:00:00:00:00:03" }, new() { Ip = "10.0.0.4", Hostname = "ohne-mac" }, new() { Ip = "10.0.0.6", Mac = "AA:00:00:00:00:06" });
+            var now = new[]
+            {
+                H("10.0.0.1", "aa:00:00:00:00:01", "router", 80, 22),  // neuer Port
+                H("10.0.0.9", "AA:00:00:00:00:02"),                   // neue IP
+                H("10.0.0.2", "AA:00:00:00:00:99"),                   // neues Gerät auf alter IP
+                H("10.0.0.4", "AA:00:00:00:00:04", "ohne-mac"),       // MAC jetzt bekannt: dasselbe Gerät
+                H("10.0.0.6", "AA:00:00:00:00:06"),
+            };
+            var d = ScanComparison.Compare(old, now, true, true);
+            if (d.Added != 1 || d.Changed != 2 || d.Missing.Count != 1 || d.Missing[0].Ip != "10.0.0.3") throw new Exception(d.Summary);
+            if (!now[0].Change.Contains("22") || !now[1].Change.Contains("10.0.0.2") || now[2].Change == "" || now[3].Change + now[4].Change != "") throw new Exception(string.Join(" | ", now.Select(h => h.Change)));
+            // verschwundenes Gerät kommt zurück: „wieder da“, nicht „neu“ – und wird davor kein zweites Mal als fehlend gemeldet
+            var later = Old(d.Absent.Append(new SeenDevice { Ip = "10.0.0.1", Mac = "AA:00:00:00:00:01" }).ToArray());
+            var still = ScanComparison.Compare(later, new[] { H("10.0.0.1", "AA:00:00:00:00:01") }, true, true);
+            if (still.Added + still.Returned + still.Changed + still.Missing.Count != 0 || still.Absent.Count != 1) throw new Exception("abwesend: " + still.Summary);
+            var back = ScanComparison.Compare(later, new[] { H("10.0.0.1", "AA:00:00:00:00:01"), H("10.0.0.3", "AA:00:00:00:00:03") }, true, true);
+            if (back.Returned != 1 || back.Added + back.Changed + back.Missing.Count + back.Absent.Count != 0) throw new Exception("zurück: " + back.Summary);
+            old = Old(old.Devices.Select(x => { x.LastSeen = null; return x; }).ToArray());
+            if (ScanComparison.Compare(old, now, false, true).Changed != 1) throw new Exception("Ports verglichen, obwohl nicht geprüft");
+            // gleicher Bereich, anderes Kundennetz, Gateway unbekannt: nicht vergleichen
+            if (ScanComparison.Compare(old, new[] { H("10.0.0.1", "BB:00:00:00:00:01"), H("10.0.0.4", "") }, true, false).Previous != null) throw new Exception("fremdes Netz verglichen");
+            if (ScanComparison.Compare(null, now, true, true).Previous != null || now.Any(h => h.Change != "")) throw new Exception("erster Scan");
+            return Task.FromResult(d.Summary);
+        });
+
         // Ubiquiti-Discovery: echte Antwort einer UNAS Pro (gekürzt)
         await T("Ubiquiti-Discovery", () =>
         {

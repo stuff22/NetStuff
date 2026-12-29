@@ -43,6 +43,7 @@ public partial class NetScanPage : ToolPage
         StartButton.IsEnabled = false;
         StopButton.IsEnabled = true;
         _hosts.Clear();
+        ChangeText.Visibility = Visibility.Collapsed;
         Progress.Maximum = ips.Count;
         Progress.Value = 0;
         var sw = Stopwatch.StartNew();
@@ -50,14 +51,20 @@ public partial class NetScanPage : ToolPage
 
         try
         {
-            await NetworkScanner.ScanAsync(ips, settings, Insert,
+            var hosts = await NetworkScanner.ScanAsync(ips, settings, Insert,
                 (done, count) => Dispatcher.Invoke(() =>
                 {
                     Progress.Value = done;
                     StatusText.Text = $"{done}/{ips.Count} Adressen · {count} Geräte";
                 }),
                 text => Dispatcher.Invoke(() => { StatusText.Text = text; OuiText.Text = NetworkScanner.OuiStatus(); }), ct);
-            StatusText.Text = $"Fertig: {_hosts.Count} Geräte in {sw.Elapsed.TotalSeconds:0.0} s";
+            StatusText.Text = $"Fertig: {hosts.Count} Geräte in {sw.Elapsed.TotalSeconds:0.0} s";
+            if (ScanComparison.CompareAndSave(ips, hosts, settings.CheckPorts) is { } diff)
+            {
+                ChangeText.Text = diff.Summary;
+                ChangeText.Visibility = Visibility.Visible;
+                foreach (var h in diff.Missing) Insert(h);   // fehlende Geräte bleiben sichtbar, markiert in der Spalte „Änderung“
+            }
         }
         catch (OperationCanceledException)
         {

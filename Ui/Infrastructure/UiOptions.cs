@@ -28,6 +28,9 @@ public static class UiOptions
     /// <summary>Test: Reiter Nr. N im Werkzeug auswählen, sobald es fertig ist (z. B. „--tab 1“).</summary>
     public static int? Tab { get; private set; }
 
+    /// <summary>Test: Befehlszeile mit diesem Text öffnen („--command "ping nas"“); mit --run den ersten Vorschlag ausführen.</summary>
+    public static string Command { get; private set; }
+
     public static void Parse(string[] args)
     {
         string Arg(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
@@ -39,6 +42,7 @@ public static class UiOptions
         Lang = Arg("--lang");
         DataDir = Arg("--datadir");
         Cloud = Arg("--cloud");
+        Command = Arg("--command");
         Report = args.Contains("--report");
         if (int.TryParse(Arg("--card"), out var card)) Card = card;
         if (int.TryParse(Arg("--tab"), out var tab)) Tab = tab;

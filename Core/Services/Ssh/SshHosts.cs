@@ -74,6 +74,10 @@ public static class SshStore
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
+    /// <summary>Gespeicherter Host mit genau diesem Namen oder dieser Adresse (für die Schnellverbindung) – sonst null.</summary>
+    public static SshHost Find(string text) =>
+        Hosts.FirstOrDefault(h => h.Display.Equals(text, StringComparison.OrdinalIgnoreCase)) ?? Hosts.FirstOrDefault(h => h.Address.Equals(text, StringComparison.OrdinalIgnoreCase));
+
     public static void Save() => JsonStore.SaveList(HostsFile, Hosts);
 
     public static void AddOrUpdate(SshHost host)

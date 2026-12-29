@@ -22,6 +22,7 @@ public partial class MainView : UserControl
     public MainView()
     {
         InitializeComponent();
+        InitCommands();
         BuildNav("");
         SearchBox.TextChanged += (_, _) => BuildNav(SearchBox.Text ?? "");
         Nav.SelectionChanged += (_, _) =>
@@ -53,9 +54,14 @@ public partial class MainView : UserControl
         // Jeder Klick auf einen Start-Button landet im Verlauf (wie in der WPF-App)
         AddHandler(Button.ClickEvent, OnAnyButtonClick, RoutingStrategies.Bubble, handledEventsToo: true);
 
-        Open(Tools.Find(UiOptions.Page ?? "")?.Key ?? "dashboard", UiOptions.Param, UiOptions.Run);
+        Open(Tools.Find(UiOptions.Page ?? "")?.Key ?? "dashboard", UiOptions.Param, UiOptions.Run && UiOptions.Command == null);
         // nach einem Update einmal „Neues“ zeigen (nicht in Testläufen)
         if (UiOptions.Page == null && UiOptions.Snapshot == null && UiOptions.DataDir == null && Services.Changelog.ShouldShowAfterUpdate()) Open("news");
+        if (UiOptions.Command is { } command) AttachedToVisualTree += (_, _) =>
+        {
+            OpenCommands(command);
+            if (UiOptions.Run && UiOptions.Page == null) DispatcherTimer.RunOnce(RunSelectedCommand, TimeSpan.FromSeconds(1));
+        };
         if (UiOptions.Tab is int tab)
             Avalonia.Threading.DispatcherTimer.RunOnce(() =>
             {
@@ -148,7 +154,7 @@ public partial class MainView : UserControl
         Split.OpenPaneLength = compact ? Math.Min(280, width * 0.8) : 230;
         MenuButton.IsVisible = compact;
         ProjectLabel.IsVisible = !compact;
-        ProjectBox.Width = compact ? Math.Max(100, Math.Min(200, width - 290)) : 230;
+        ProjectBox.Width = compact ? Math.Max(100, Math.Min(200, width - 334)) : 230;
         ReportButton.Content = compact ? L.T("+ Bericht") : L.T("+ Zum Bericht");
         FavButton.Content = compact ? "★" : L.T("★ Favorit");
         ReportButton.MinWidth = FavButton.MinWidth = compact ? 0 : 90;

@@ -37,6 +37,7 @@
         </Border>
 
         <DockPanel Grid.Row="2" Margin="0,0,0,10">
+            <TextBlock x:Name="ChangeText" DockPanel.Dock="Bottom" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
             <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Style="{StaticResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center" />
             <ProgressBar x:Name="Progress" Height="4" VerticalAlignment="Center" />
         </DockPanel>
@@ -44,14 +45,15 @@
         <DataGrid Grid.Row="3" x:Name="HostGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                   CanUserAddRows="False" SelectionMode="Single" MouseDoubleClick="HostGrid_MouseDoubleClick">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="IP-Adresse" Binding="{Binding Ip}" SortMemberPath="SortKey" Width="110" />
+                <DataGridTextColumn Header="IP-Adresse" Binding="{Binding Ip}" SortMemberPath="SortKey" Width="110" MinWidth="110" />
                 <DataGridTextColumn Header="Hostname" Binding="{Binding Hostname}" Width="160" />
-                <DataGridTextColumn Header="MAC-Adresse" Binding="{Binding Mac}" Width="150" />
+                <DataGridTextColumn Header="Änderung" Binding="{Binding Change}" Width="140" MinWidth="120" />
+                <DataGridTextColumn Header="MAC-Adresse" Binding="{Binding Mac}" Width="140" MinWidth="140" />
                 <DataGridTextColumn Header="Hersteller" Binding="{Binding Vendor}" Width="170" />
                 <DataGridTextColumn Header="Typ" Binding="{Binding Type}" Width="170" />
-                <DataGridTextColumn Header="Ping" Binding="{Binding PingText}" SortMemberPath="PingSort" Width="70" />
+                <DataGridTextColumn Header="Ping" Binding="{Binding PingText}" SortMemberPath="PingSort" Width="65" MinWidth="65" />
                 <DataGridTextColumn Header="Offene Ports" Binding="{Binding Ports}" Width="220" />
-                <DataGridTextColumn Header="Info (UPnP / NetBIOS)" Binding="{Binding Info}" Width="*" MinWidth="220" />
+                <DataGridTextColumn Header="Info (UPnP / NetBIOS)" Binding="{Binding Info}" Width="*" MinWidth="160" />
             </DataGrid.Columns>
             <DataGrid.ContextMenu>
                 <ContextMenu>

@@ -23,6 +23,14 @@ public static class Changelog
 {
     public static readonly ChangeVersion[] Versions =
     {
+        new("1.2.0", null, "Befehlszeile und Scan-Vergleich",
+            new ChangeEntry("Befehlszeile (Strg+K, am Mac ⌘K)",
+                "Kurz eintippen, was Sie wollen: „ping fritzbox“, „zertifikat it-stuff.at“ oder „netzwerk scannen“. Net-Stuff kennt Ihre Favoriten, SSH-Hosts und überwachten Geräte beim Namen. Öffnen über die Tastenkombination oder den Knopf in der Werkzeugleiste."),
+            new ChangeEntry("Netzwerkscanner: Vergleich mit dem letzten Scan",
+                "Nach jedem vollständigen Scan steht in der Spalte „Änderung“, welche Geräte neu sind, fehlen, wieder da sind, eine andere IP-Adresse haben oder einen neuen offenen Port. Die Scans bleiben nur auf diesem Gerät."),
+            new ChangeEntry("SSH: Schnellverbindung kennt gespeicherte Hosts",
+                "Der Name eines gespeicherten Hosts genügt – Net-Stuff verbindet mit der gespeicherten Anmeldung.")),
+
         new("1.1.15", null, "Schutz vor Datenverlust und Abfragen nur auf Wunsch",
             new ChangeEntry("Schutz vor Datenverlust",
                 "Ist eine Datei mit Favoriten, Verlauf, Monitoren, WoL-Geräten oder SSH-Hosts beschädigt, lädt Net-Stuff jetzt die letzte Sicherung und hebt die beschädigte Datei auf, statt sie zu überschreiben. Hat das Cloud-Laufwerk eine Datei noch nicht geladen, werden Ihre Änderungen später zusammengeführt. Hinweise dazu stehen in den Einstellungen beim Speicherort."),

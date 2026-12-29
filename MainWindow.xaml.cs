@@ -393,6 +393,49 @@ public partial class MainWindow : FluentWindow
     private void Settings_Click(object sender, RoutedEventArgs e) => Open("settings");
     private void News_Click(object sender, RoutedEventArgs e) => Open("news");
 
+    /* ------------------------------------------------------------------ Befehlszeile */
+
+    private CommandWindow _commands;
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        // Strg+K gehört im SSH-Terminal der Shell (Zeile bis zum Ende löschen)
+        if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control && e.OriginalSource is not Controls.TerminalControl)
+        {
+            e.Handled = true;
+            OpenCommands();
+            return;
+        }
+        base.OnPreviewKeyDown(e);
+    }
+
+    private void Command_Click(object sender, RoutedEventArgs e) => OpenCommands();
+
+    private void OpenCommands(string text = "")
+    {
+        if (_commands != null) return;
+        var w = _commands = new CommandWindow(this, _items.ToDictionary(i => i.Key, i => i.Title), text);
+        w.Closed += (_, _) =>
+        {
+            _commands = null;
+            Activate();
+            if (w.Selected is { } c) Execute(c);
+        };
+        w.Show();
+    }
+
+    private void Execute(Services.AppCommand c)
+    {
+        switch (c.Action)
+        {
+            case Services.CommandAction.Report: _ = AddToReportAsync(CurrentTab); break;
+            case Services.CommandAction.Stop:
+                if (CurrentTab?.Page.Stop() != true) ShowInfo("Hier läuft gerade kein Test.");
+                break;
+            default: RunTool(c.Tool, c.Target, c.Run); break;
+        }
+    }
+
     /* ------------------------------------------------------------------ Theme & Start */
 
     private void ThemeButton_Click(object sender, RoutedEventArgs e)
@@ -443,7 +486,7 @@ public partial class MainWindow : FluentWindow
                 }
                 try
                 {
-                    var root = (FrameworkElement)Content;
+                    var root = (FrameworkElement)(_commands?.Content ?? Content);
                     var dpi = VisualTreeHelper.GetDpi(this);
                     var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(
                         (int)(root.ActualWidth * dpi.DpiScaleX), (int)(root.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
@@ -472,6 +515,13 @@ public partial class MainWindow : FluentWindow
             _ = StressAsync(rounds);
             return true;
         }
+
+        var command = Arg("--command");   // Test: Befehlszeile mit diesem Text öffnen
+        if (command != null) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            OpenCommands(command);
+            if (args.Contains("--run") && Arg("--page") == null) _commands.Choose();   // ersten Vorschlag ausführen
+        }));
 
         var page = Arg("--page");
         if (page == null) return false;
