@@ -30,6 +30,8 @@ public static class Changelog
                 "Nach jedem vollständigen Scan steht in der Spalte „Änderung“, welche Geräte neu sind, fehlen, wieder da sind, eine andere IP-Adresse haben oder einen neuen offenen Port. Die Scans bleiben nur auf diesem Gerät."),
             new ChangeEntry("SSH: Schnellverbindung kennt gespeicherte Hosts",
                 "Der Name eines gespeicherten Hosts genügt – Net-Stuff verbindet mit der gespeicherten Anmeldung."),
+            new ChangeEntry("iPhone: bessere Lesbarkeit und größere Knöpfe",
+                "Ergebnisse nutzen jetzt die volle Breite, Knöpfe und Felder sind groß genug zum Tippen, und Knopfleisten brechen um statt abgeschnitten zu werden.", On.Apple),
             new ChangeEntry("Bedienung mit VoiceOver",
                 "Eingabefelder, Symbolknöpfe, Diagramme und Gerätekarten haben jetzt Namen, die VoiceOver vorliest.", On.Apple)),
 

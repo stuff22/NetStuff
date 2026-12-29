@@ -91,7 +91,7 @@ public partial class MainView : UserControl
             {
                 var text = new TextBlock { Text = L.T(t.Title), VerticalAlignment = VerticalAlignment.Center };
                 if (t.Create == null) text.Opacity = 0.5;
-                Nav.Items.Add(new ListBoxItem { Content = text, Tag = t, Padding = new(14, 7), MinHeight = 0 });
+                Nav.Items.Add(new ListBoxItem { Content = text, Tag = t, Padding = new(14, 7), MinHeight = _compact ? 44 : 0 });
             }
         }
         Nav.SelectedItem = Nav.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is ToolInfo t && t.Key == _current);
@@ -150,6 +150,7 @@ public partial class MainView : UserControl
         _layoutApplied = compact;
         _compact = compact;
 
+        BuildNav(SearchBox.Text ?? "");
         Split.DisplayMode = compact ? SplitViewDisplayMode.Overlay : SplitViewDisplayMode.Inline;
         Split.IsPaneOpen = !compact;
         Split.OpenPaneLength = compact ? Math.Min(280, width * 0.8) : 230;

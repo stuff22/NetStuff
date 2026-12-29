@@ -24,12 +24,12 @@
                             <Button Content="…" ToolTip.Tip="{l:T 'Ordner wählen'}" Click="Browse_Click" MinWidth="36" />
                         </StackPanel>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="8" Margin="0,0,0,8">
+                    <WrapPanel VerticalAlignment="Bottom" ItemSpacing="8" LineSpacing="8" Margin="0,0,0,8">
                         <Button x:Name="StartButton" Classes="accent" Content="{l:T 'Kopieren'}" Click="Start_Click" />
                         <Button x:Name="StopButton" Content="{l:T 'Stopp'}" IsEnabled="False" Click="Stop_Click" />
                         <Button x:Name="OpenOfflineButton" Content="{l:T 'Offline öffnen'}" IsEnabled="False" Click="OpenOffline_Click" />
                         <Button x:Name="OpenFolderButton" Content="{l:T 'Ordner öffnen'}" IsEnabled="False" Click="OpenFolder_Click" />
-                    </StackPanel>
+                    </WrapPanel>
                 </WrapPanel>
 
                 <Expander Header="{l:T 'Optionen'}" Margin="0,2,0,0" HorizontalAlignment="Stretch">

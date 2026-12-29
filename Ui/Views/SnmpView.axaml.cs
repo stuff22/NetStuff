@@ -65,7 +65,7 @@ public partial class SnmpView : ToolView
         var list = await c.InterfacesAsync();
         InterfaceGrid.ItemsSource = list;
         ShowOnly(Show.Interfaces);
-        return L.F("{0} Schnittstellen · {1} aktiv · Doppelklick auf einen Port zeigt den Live-Traffic", list.Count, list.Count(i => i.Status == "up"));
+        return L.F(Touch.Text("{0} Schnittstellen · {1} aktiv · Doppelklick auf einen Port zeigt den Live-Traffic"), list.Count, list.Count(i => i.Status == "up"));
     });
 
     private async void Lldp_Click(object sender, RoutedEventArgs e) => await Run("LLDP-Nachbarn werden gelesen", async c =>

@@ -36,7 +36,7 @@ public partial class SshView : ToolView
     public SshView()
     {
         InitializeComponent();
-        HelpText.Text = Mac
+        HelpText.Text = Touch.Active ? L.T(Touch.SshHelp) : Mac
             ? L.T("Doppelklick auf einen Host öffnet eine Sitzung in einem eigenen Reiter. Mehrere Sitzungen gleichzeitig sind möglich. Kopieren: markieren + ⌘C, Einfügen: ⌘V. ⌘+/⌘− ändert die Schriftgröße, Umschalt+Bild auf/ab blättert im Verlauf. Nach einem Verbindungsabbruch verbindet Enter neu.")
             : L.T("Doppelklick auf einen Host öffnet eine Sitzung in einem eigenen Reiter. Mehrere Sitzungen gleichzeitig sind möglich. Kopieren: markieren + Strg+Umschalt+C, Einfügen: Strg+Umschalt+V oder Rechtsklick. Strg+Mausrad ändert die Schriftgröße, Umschalt+Bild auf/ab blättert im Verlauf. Nach einem Verbindungsabbruch verbindet Enter neu.");
         AuthEdit.SelectionChanged += (_, _) =>

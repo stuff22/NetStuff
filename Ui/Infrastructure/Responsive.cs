@@ -10,7 +10,7 @@ namespace NetStuff.Ui.Infrastructure;
 /// <list type="bullet">
 /// <item>Grids mit <c>Classes="responsive"</c> (eine Zeile, mehrere Spalten) werden untereinander angeordnet.</item>
 /// <item>Ebenso einzeilige Grids mit Karten nebeneinander, Text links und Knöpfen rechts, oder Fortschrittsbalken + Statuszeile.</item>
-/// <item>Eingabefelder mit fester Breite werden auf die Bildschirmbreite gekürzt.</item>
+/// <item>Breite Eingabefelder (ab 200) füllen die Zeile, andere werden höchstens auf die Bildschirmbreite gekürzt.</item>
 /// <item>Tabellen: „Rest“-Spalten (Width="*") bekommen eine feste Breite, damit die Tabelle waagrecht scrollt statt zu stauchen.</item>
 /// <item>Elemente mit <c>Classes="WideOnly"</c> bzw. <c>"NarrowOnly"</c> erscheinen nur breit bzw. schmal (z. B. Tabelle ↔ Kartenliste).</item>
 /// <item>Tabellenspalten mit <c>l:Responsive.Priority</c> &gt; 0 werden ausgeblendet, wenn die Tabelle nicht mehr in die Breite passt
@@ -54,6 +54,7 @@ public static class Responsive
     private static readonly ConditionalWeakTable<DataGridColumn, object> Columns = new();
 
     private static readonly ConditionalWeakTable<Control, object> Widths = new();
+    private static readonly ConditionalWeakTable<WrapPanel, object> Spaced = new();
 
     public static void Apply(Control root, bool compact, double width = 0)
     {
@@ -70,16 +71,27 @@ public static class Responsive
             if (compact) Stack(g); else Restore(g);
         foreach (var dg in root.GetLogicalDescendants().OfType<DataGrid>().ToList())
             ApplyDataGrid(dg, compact);
+        // Beschriftungen nicht an das Feld darüber kleben, wenn eine Zeile umbricht
+        foreach (var w in root.GetLogicalDescendants().OfType<WrapPanel>().ToList())
+        {
+            if (compact && w.LineSpacing == 0 && (w.Children.OfType<StackPanel>().Any() || w.Children.OfType<Button>().Count() > 1)   // auch CheckBox
+                 && w.Children.All(c => c.Margin.Bottom < 4)) { w.LineSpacing = 8; Spaced.AddOrUpdate(w, true); }
+            else if (!compact && Spaced.TryGetValue(w, out _)) { w.LineSpacing = 0; Spaced.Remove(w); }
+        }
         // Feldbreite höchstens Bildschirm minus Ränder (Seite 2×12, Karte 2×16, etwas Luft)
         double max = Math.Max(160, width - 80);
         foreach (var c in root.GetLogicalDescendants().OfType<Control>().Where(c => c is TextBox or ComboBox or NumericUpDown).ToList())
         {
             if (compact)
             {
-                if (Widths.TryGetValue(c, out var orig)) { c.Width = Math.Min((double)orig, max); continue; }
-                if (double.IsNaN(c.Width) || c.Width <= max) continue;
-                Widths.Add(c, c.Width);
-                c.Width = max;
+                if (!Widths.TryGetValue(c, out var orig))
+                {
+                    if (double.IsNaN(c.Width) || (c.Width <= max && (c is NumericUpDown || c.Width < 200))) continue;
+                    Widths.Add(c, orig = c.Width);
+                }
+                // Feld mit Knopf daneben („…“): Platz für den Knopf lassen
+                double room = c.Parent is StackPanel { Orientation: Avalonia.Layout.Orientation.Horizontal } ? max - 70 : max;
+                c.Width = c is NumericUpDown || (double)orig < 200 ? Math.Min((double)orig, room) : room;
             }
             else if (Widths.TryGetValue(c, out var w))
             {
@@ -114,7 +126,7 @@ public static class Responsive
         if (kids.Count(k => k is Border b && b.Classes.Contains("Card")) >= 1 && kids.Count >= 2) return true;
         if (kids.Any(k => k is ProgressBar) && kids.Any(k => k is TextBlock)) return true;   // Fortschritt + Statuszeile
         bool wrapText = kids.Any(k => k is TextBlock { TextWrapping: not Avalonia.Media.TextWrapping.NoWrap });
-        bool buttonBar = kids.Any(k => k is StackPanel { Orientation: Avalonia.Layout.Orientation.Horizontal } sp && sp.Children.OfType<Button>().Count() >= 2);
+        bool buttonBar = kids.Any(k => k is WrapPanel or StackPanel { Orientation: Avalonia.Layout.Orientation.Horizontal } && ((Panel)k).Children.OfType<Button>().Count() >= 2);
         return wrapText && buttonBar;
     }
 
@@ -140,6 +152,9 @@ public static class Responsive
                 : w.IsStar ? new GridLength(w.Value, GridUnitType.Star)
                 : new GridLength(2, GridUnitType.Star)));
         }
+        // Mindesthöhe der Inhalte (z. B. SSH-Hostliste) auch für die Zeile, sonst überdecken sie sich
+        foreach (var (child, col, _, _, _) in saved.Children)
+            if (rows[Math.Min(col, rows.Count - 1)] is var r) r.MinHeight = Math.Max(r.MinHeight, child.MinHeight);
         g.ColumnDefinitions = new ColumnDefinitions("*");
         g.RowDefinitions = rows;
         foreach (var (child, col, _, _, margin) in saved.Children)

@@ -28,6 +28,9 @@ public static class UiOptions
     /// <summary>Test: Reiter Nr. N im Werkzeug auswählen, sobald es fertig ist (z. B. „--tab 1“).</summary>
     public static int? Tab { get; private set; }
 
+    /// <summary>Test: Hinweistexte wie auf iPhone/iPad („--touch“).</summary>
+    public static bool Touch { get; private set; }
+
     /// <summary>Test: Befehlszeile mit diesem Text öffnen („--command "ping nas"“); mit --run den ersten Vorschlag ausführen.</summary>
     public static string Command { get; private set; }
 
@@ -53,6 +56,7 @@ public static class UiOptions
         Cloud = Arg("--cloud");
         Command = Arg("--command");
         A11y = Arg("--a11y");
+        Touch = args.Contains("--touch");
         NoDrives = args.Contains("--nodrives");
         var part = Arg("--part")?.Split('/');
         if (part?.Length == 2 && int.TryParse(part[0], out var n) && int.TryParse(part[1], out var of) && n >= 1 && n <= of) Part = (n, of);

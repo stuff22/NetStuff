@@ -304,7 +304,7 @@ public class WorldMap : Control
         }
 
         // Quellenangabe (Pflicht laut OSM-Lizenz)
-        var attr = Text("© OpenStreetMap-Mitwirkende", 10, new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)));
+        var attr = Text(L.T("© OpenStreetMap-Mitwirkende"), 10, new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)));
         dc.FillRectangle(new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)), new Rect(w - attr.Width - 10, h - attr.Height - 4, attr.Width + 10, attr.Height + 4));
         dc.DrawText(attr, new Point(w - attr.Width - 5, h - attr.Height - 2));
     }

@@ -25,11 +25,11 @@
                     <NumericUpDown x:Name="TimeoutBox" Value="1500" Minimum="200" Maximum="10000" Increment="100" />
                 </StackPanel>
                 <CheckBox x:Name="V6Box" Content="{l:T 'IPv6 bevorzugen'}" VerticalAlignment="Bottom" Margin="0,0,16,2" />
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="8">
+                <WrapPanel VerticalAlignment="Bottom" ItemSpacing="8" LineSpacing="8">
                     <Button x:Name="StartButton" Classes="accent" Content="{l:T 'Start'}" Click="Start_Click" />
                     <Button x:Name="StopButton" Content="{l:T 'Stopp'}" IsEnabled="False" Click="Stop_Click" />
                     <Button Content="{l:T 'Kopieren'}" Click="Copy_Click" />
-                </StackPanel>
+                </WrapPanel>
             </WrapPanel>
         </Border>
 

@@ -35,12 +35,12 @@
                             <Button Content="…" ToolTip.Tip="{l:T 'Ordner wählen'}" Click="Browse_Click" MinWidth="36" />
                         </StackPanel>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="8" Margin="0,0,0,8">
+                    <WrapPanel VerticalAlignment="Bottom" ItemSpacing="8" LineSpacing="8" Margin="0,0,0,8">
                         <Button x:Name="StartButton" Classes="accent" Content="{l:T 'Analysieren'}" Click="Start_Click" />
                         <Button x:Name="StopButton" Content="{l:T 'Stopp'}" IsEnabled="False" Click="Stop_Click" />
                         <Button x:Name="CopyButton" Content="{l:T 'Kopieren'}" IsEnabled="False" Click="Copy_Click" />
                         <Button x:Name="CsvButton" Content="{l:T 'CSV exportieren'}" IsEnabled="False" Click="Csv_Click" />
-                    </StackPanel>
+                    </WrapPanel>
                 </WrapPanel>
                 <TextBlock Classes="Label" Text="{l:T 'Schnellauswahl'}" Margin="0,4,0,4" />
                 <WrapPanel x:Name="LocationsPanel" />

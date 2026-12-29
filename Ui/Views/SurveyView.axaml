@@ -20,11 +20,11 @@
                     <TextBox x:Name="NoteBox" Width="240" PlaceholderText="optional" />
                 </StackPanel>
                 <CheckBox x:Name="SpeedBox" Content="{l:T 'Durchsatz messen (5 s)'}" IsChecked="True" VerticalAlignment="Bottom" Margin="0,0,16,10" />
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="8" Margin="0,0,0,8">
+                <WrapPanel VerticalAlignment="Bottom" ItemSpacing="8" LineSpacing="8" Margin="0,0,0,8">
                     <Button x:Name="StartButton" Classes="accent" Content="{l:T 'Messpunkt aufnehmen'}" Click="Measure_Click" />
                     <Button Content="{l:T 'Entfernen'}" Click="Remove_Click" />
                     <Button x:Name="ClearButton" Content="{l:T 'Liste leeren'}" Click="Clear_Click" />
-                </StackPanel>
+                </WrapPanel>
             </WrapPanel>
         </Border>
 
