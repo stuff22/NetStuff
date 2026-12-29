@@ -17,6 +17,7 @@ public partial class MainView : UserControl
     private bool _building;
     private string _current;
     private IDisposable _infoTimer;
+    private bool _noticeShown;
 
     public MainView()
     {
@@ -111,6 +112,11 @@ public partial class MainView : UserControl
         }
         else view.OnShown();
         ReportButton.IsEnabled = FavButton.IsEnabled = view.IsTool && info.Create != null;
+        if (!_noticeShown && JsonStore.Notice != "")
+        {
+            _noticeShown = true;
+            ShowInfo("⚠ Eine Datei war beschädigt oder nicht lesbar – Details unter Einstellungen.");
+        }
         _building = true;
         Nav.SelectedItem = Nav.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is ToolInfo t && t.Key == key);
         _building = false;
@@ -184,6 +190,7 @@ public partial class MainView : UserControl
     /// <summary>Wie oben; ein Wert darf auch ein Steuerelement sein (z. B. Statuspunkt oder Balken aus einer Tabellenzelle).</summary>
     public void ShowSheet(string title, IEnumerable<(string Name, object Value)> rows, IEnumerable<(string Label, Action Run)> actions)
     {
+        CloseSheet();   // eine noch offene Rückfrage gilt als abgebrochen
         SheetTitle.Text = title;
         SheetRows.Children.Clear();
         foreach (var (name, value) in rows.Where(r => r.Value is Control || !string.IsNullOrWhiteSpace(r.Value as string)))
@@ -203,6 +210,11 @@ public partial class MainView : UserControl
             b.Click += (_, _) => { CloseSheet(); run(); };
             SheetActions.Children.Add(b);
         }
+        OpenSheet();
+    }
+
+    private void OpenSheet()
+    {
         SheetCard.VerticalAlignment = _compact ? VerticalAlignment.Bottom : VerticalAlignment.Center;
         SheetCard.MaxWidth = _compact ? double.PositiveInfinity : 560;
         SheetCard.MaxHeight = Math.Max(300, Bounds.Height * (_compact ? 0.85 : 0.8));
@@ -211,10 +223,46 @@ public partial class MainView : UserControl
         SheetLayer.IsVisible = true;
     }
 
-    public void CloseSheet() => SheetLayer.IsVisible = false;
+    private TaskCompletionSource<bool> _confirm;
+
+    /// <summary>
+    /// Rückfrage als Blatt (iPhone/iPad, siehe <see cref="ToolView.ConfirmAsync(Visual, string, string, string, bool, string)"/>).
+    /// Schließt nur über die Knöpfe, damit ein versehentliches Antippen daneben keine Entscheidung ist.
+    /// </summary>
+    public Task<bool> ConfirmAsync(string title, string message, string yesText, bool danger, string cancelText)
+    {
+        CloseSheet();
+        var tcs = _confirm = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        SheetTitle.Text = title;
+        SheetRows.Children.Clear();
+        SheetRows.Children.Add(new SelectableTextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        SheetActions.Children.Clear();
+        AddButton(yesText, true);
+        if (cancelText != null) AddButton(L.T(cancelText), false);
+        SheetCloseButton.IsVisible = false;
+        OpenSheet();
+        return tcs.Task;
+
+        void AddButton(string text, bool result)
+        {
+            var b = new Button { Content = text, MinHeight = 44, MinWidth = 110, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 8) };
+            if (result && danger) { b.Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb(0xC4, 0x2B, 0x1C)); b.Foreground = Avalonia.Media.Brushes.White; }
+            else if (result) b.Classes.Add("accent");
+            b.Click += (_, _) => { tcs.TrySetResult(result); CloseSheet(); };
+            SheetActions.Children.Add(b);
+        }
+    }
+
+    public void CloseSheet()
+    {
+        SheetLayer.IsVisible = false;
+        SheetCloseButton.IsVisible = true;
+        _confirm?.TrySetResult(false);
+        _confirm = null;
+    }
 
     private void SheetClose_Click(object sender, RoutedEventArgs e) => CloseSheet();
-    private void SheetBackdrop_Pressed(object sender, Avalonia.Input.PointerPressedEventArgs e) => CloseSheet();
+    private void SheetBackdrop_Pressed(object sender, Avalonia.Input.PointerPressedEventArgs e) { if (_confirm == null) CloseSheet(); }
     private void SheetCard_Pressed(object sender, Avalonia.Input.PointerPressedEventArgs e) => e.Handled = true; // Klick in die Karte schließt nicht
 
     protected override void OnKeyDown(Avalonia.Input.KeyEventArgs e)

@@ -11,25 +11,45 @@ namespace NetStuff.Ui.Views;
 public partial class DashboardView : ToolView
 {
     private bool _loaded;
+    private bool _publicShown;   // in dieser Sitzung schon abgefragt – dann aktualisiert „Aktualisieren“ sie mit
 
     public DashboardView()
     {
         InitializeComponent();
+        AutoBox.IsChecked = AppSettings.Current.AutoPublicInfo;
         SizeChanged += (_, e) => AdapterGrid.Columns = e.NewSize.Width < 900 ? 1 : 2;
     }
 
     public override string PrimaryTarget => "";
-    public override void OnShown() { if (!_loaded) { _loaded = true; _ = LoadAsync(); } }
-    public override void RunNow() => _ = LoadAsync();
+    public override void OnShown() { if (!_loaded) { _loaded = true; Load(AppSettings.Current.AutoPublicInfo); } }
+    public override void RunNow() { _loaded = true; Load(true); }
 
-    private void Refresh_Click(object sender, RoutedEventArgs e) => _ = LoadAsync();
+    private void Refresh_Click(object sender, RoutedEventArgs e) => Load(_publicShown);
+    private void Public_Click(object sender, RoutedEventArgs e) => _ = LoadPublicAsync();
 
-    private async Task LoadAsync()
+    private void Auto_Changed(object sender, RoutedEventArgs e)
     {
-        RefreshButton.IsEnabled = false;
+        bool auto = AutoBox.IsChecked == true;
+        if (auto == AppSettings.Current.AutoPublicInfo) return;
+        AppSettings.Current.AutoPublicInfo = auto;
+        AppSettings.Current.SaveLocal();
+        if (auto && !_publicShown) _ = LoadPublicAsync();
+    }
+
+    /// <summary>Adapter liest die App vom Gerät; die öffentliche IP kommt von externen Diensten und wird nur auf Wunsch abgefragt.</summary>
+    private void Load(bool withPublic)
+    {
         AdapterGrid.Children.Clear();
         foreach (var a in NetworkOverview.Adapters()) AdapterGrid.Children.Add(AdapterCard(a));
+        if (withPublic) { _ = LoadPublicAsync(); return; }
+        PublicPanel.Children.Clear();
+        PublicPanel.Children.Add(UiFactory.Section(new CheckSection("Internetverbindung", new[] { new CheckItem("Öffentliche IP", NetworkOverview.PublicInfoHint) })));
+    }
 
+    private async Task LoadPublicAsync()
+    {
+        _publicShown = true;
+        RefreshButton.IsEnabled = PublicButton.IsEnabled = false;
         PublicPanel.Children.Clear();
         PublicPanel.Children.Add(UiFactory.Section(new CheckSection("Internetverbindung", new[] { new CheckItem("Öffentliche IP", "wird ermittelt …") })));
         try
@@ -43,7 +63,7 @@ public partial class DashboardView : ToolView
             PublicPanel.Children.Clear();
             PublicPanel.Children.Add(UiFactory.Section(new CheckSection("Internetverbindung", new[] { new CheckItem("Fehler", NetUtil.ErrorText(ex), Level.Bad) })));
         }
-        finally { RefreshButton.IsEnabled = true; }
+        finally { RefreshButton.IsEnabled = PublicButton.IsEnabled = true; }
     }
 
     private static Control AdapterCard(AdapterInfo a)

@@ -11,13 +11,26 @@ namespace NetStuff.Diagnostics;
 /// </summary>
 public static class CoreSelfTest
 {
+    /// <summary>„--part 2/4“ → (2, 4); ohne Angabe (1, 1) = alle Tests. Ungültige Angaben brechen ab, damit kein Test unbemerkt fehlt.</summary>
+    public static (int Part, int Parts) PartFrom(string[] args)
+    {
+        int i = Array.IndexOf(args, "--part");
+        if (i < 0) return (1, 1);
+        var p = i + 1 < args.Length ? args[i + 1].Split('/') : [];
+        if (p.Length != 2 || !int.TryParse(p[0], out var part) || !int.TryParse(p[1], out var parts) || part < 1 || part > parts)
+            throw new ArgumentException("Aufruf: --part 1/4");
+        return (part, parts);
+    }
+
     /// <summary>Führt alle Tests aus; <paramref name="live"/> = zusätzlich echte Website-Kopie. Ergebnis: eine Zeile je Test (PASS/FAIL).</summary>
-    public static async Task<string> RunAsync(bool live = false, Action<string> progress = null)
+    public static async Task<string> RunAsync(bool live = false, Action<string> progress = null, int part = 1, int parts = 1)
     {
         var sb = new StringBuilder();
         void Log(string s) { sb.AppendLine(s); progress?.Invoke(s); }
+        int number = 0;
         async Task T(string name, Func<Task<string>> f)
         {
+            if (number++ % parts != part - 1) return;   // aufgeteilter Lauf: jeder Test gehört zu genau einem Teil
             try { Log($"PASS {name}: {await f()}"); }
             catch (Exception ex) { Log($"FAIL {name}: {ex.GetType().Name}: {ex.Message}"); }
         }
@@ -367,6 +380,73 @@ public static class CoreSelfTest
                 return Task.FromResult("Listen, Projekte, Firmendaten, Auswahl");
             }
             finally { try { Directory.Delete(root, true); } catch { } }
+        });
+
+        // Beschädigte oder gesperrte Listen dürfen nie überschrieben werden (nur Testordner)
+        await T("Speicher: beschädigte und gesperrte Dateien", () =>
+        {
+            var file = "selftest-" + Guid.NewGuid().ToString("N")[..8] + ".json";
+            var root = Path.Combine(Path.GetTempPath(), "netstuff-store-" + Guid.NewGuid().ToString("N")[..8]);
+            var oldData = Platform.DataDir;
+            var oldDir = CloudStorage.TestDir(Path.Combine(root, "cloud"));
+            try
+            {
+                Platform.DataDir = Path.Combine(root, "lokal");
+                var path = Path.Combine(CloudStorage.Dir, file);
+                List<Favorite> Load() => JsonStore.LoadList<Favorite>(file);
+                Favorite F(string n) => new() { Name = n, Tool = "ping", Target = n };
+                void Check(bool ok, string what) { if (!ok) throw new Exception(what); }
+
+                JsonStore.SaveList(file, Enumerable.Range(1, 20).Select(i => F("Host " + i)));
+                Check(Load().Count == 20, "Speichern/Laden");
+
+                // abgeschnittene Datei: Sicherung laden, beschädigte Datei aufheben, Hinzufügen verliert nichts
+                var whole = File.ReadAllText(path);
+                File.WriteAllText(path, whole[..(whole.Length / 2)]);
+                var list = Load();
+                Check(list.Count == 20, $"beschädigt: {list.Count} statt 20 aus der Sicherung");
+                Check(JsonStore.Notice.Contains(file), "kein Hinweis auf die beschädigte Datei");
+                list.Insert(0, F("neu"));
+                JsonStore.SaveList(file, list);
+                Check(Load().Count == 21, "nach dem Speichern nicht 21");
+                Check(Directory.GetFiles(JsonStore.BackupDir, "*-beschaedigt-*").Length == 1, "beschädigte Datei nicht aufgehoben");
+                Check(JsonStore.Notice == "", "Hinweis bleibt stehen");
+
+                // noch nicht aus iCloud geladen (Platzhalter): nichts schreiben, später zusammenführen
+                var stub = Path.Combine(CloudStorage.Dir, "." + file + ".icloud");
+                var cloud = File.ReadAllText(path);
+                File.Delete(path);
+                File.WriteAllText(stub, "");
+                Directory.Delete(JsonStore.BackupDir, true);   // neues Gerät ohne Sicherung
+                if (OperatingSystem.IsWindows())   // am Mac/iPhone würde der Test 5 s auf iCloud warten
+                {
+                    Check(!JsonStore.TryLoadList<Favorite>(file, out var none) && none.Count == 0, "Platzhalter als leer gelesen");
+                    JsonStore.SaveList(file, new[] { F("unterwegs") });
+                    Check(!File.Exists(path), "Datei trotz Platzhalter überschrieben");
+                    File.Delete(stub);
+                    File.WriteAllText(path, cloud);
+                    // ohne neu zu laden zweimal speichern: Einträge aus der Cloud bleiben beide Male erhalten
+                    JsonStore.SaveList(file, new[] { F("unterwegs") });
+                    JsonStore.SaveList(file, new[] { F("unterwegs"), F("zweiter") });
+                    Check(Load().Count == 23, $"zusammengeführt: {Load().Count} statt 23");
+
+                    // Änderungen warten über einen Neustart hinweg (Datei gesperrt, App beendet, wieder lesbar)
+                    using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                    {
+                        Load();
+                        JsonStore.SaveList(file, new[] { F("gesperrt") });
+                    }
+                    Check(Load().Count == 24, "wartende Änderung nicht übernommen");
+                    Check(Directory.GetFiles(JsonStore.BackupDir, "pending-*").Length == 0, "wartende Änderung nicht entfernt");
+                }
+                return Task.FromResult("Sicherung, Aufheben, Platzhalter, Sperre");
+            }
+            finally
+            {
+                Platform.DataDir = oldData;
+                CloudStorage.TestDir(oldDir);
+                try { Directory.Delete(root, true); } catch { }
+            }
         });
 
         // Versionen vergleichen (Testordner)
@@ -882,9 +962,9 @@ public static class CoreSelfTest
                     return (200, "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":[0,{\"dhcp_leases\":[{\"hostname\":\"handy\",\"ipaddr\":\"192.168.1.72\",\"macaddr\":\"aa:bb:cc:00:00:72\"}]}]}");
                 return (200, "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":[6]}");
             });
-            var bad = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "", "falsch", "", default, kind: RouterKind.OpenWrt, webBase: r.Base);
+            var bad = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "", "falsch", "", default, kind: RouterKind.OpenWrt, webBase: r.Base, allowHttp: true);
             if (!bad.Summary.Contains("abgelehnt")) throw new Exception("falsches Kennwort: " + bad.Summary);
-            var res = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "", "geheim", "", default, kind: RouterKind.OpenWrt, webBase: r.Base);
+            var res = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "", "geheim", "", default, kind: RouterKind.OpenWrt, webBase: r.Base, allowHttp: true);
             if (res.Hosts.Count != 3 || res.Hosts["192.168.1.70"].Name != "nas" || res.Hosts["192.168.1.72"].Name != "handy") throw new Exception(res.Summary);
             return res.Summary;
         });
@@ -899,7 +979,7 @@ public static class CoreSelfTest
             r.Route("GET /rest/ip/arp", c => Guard(c, "[{\"address\":\"192.168.88.10\",\"mac-address\":\"AA:BB:CC:00:00:10\",\"complete\":\"true\"},{\"address\":\"192.168.88.11\",\"mac-address\":\"AA:BB:CC:00:00:11\",\"complete\":\"true\"}]"));
             var none = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "", "", "", default, kind: RouterKind.MikroTik, webBase: r.Base);
             if (!none.Summary.Contains("MikroTik erkannt")) throw new Exception("ohne Anmeldung: " + none.Summary);
-            var res = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "admin", "geheim", "", default, kind: RouterKind.MikroTik, webBase: r.Base);
+            var res = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "admin", "geheim", "", default, kind: RouterKind.MikroTik, webBase: r.Base, allowHttp: true);
             if (res.Hosts.Count != 2 || res.Hosts["192.168.88.10"].Name != "pc") throw new Exception(res.Summary);
             return res.Summary;
         });
@@ -911,6 +991,71 @@ public static class CoreSelfTest
             var res = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "", "", "", default, tr064Port: 1, webBase: r.Base);
             if (res.Notes.Count != 0 || res.Hosts.Count != 0) throw new Exception(res.Summary);
             return "nichts erkannt (richtig)";
+        });
+
+        await T("Router-Kennwort nie unverschlüsselt", async () =>
+        {
+            // Fremder Router, OpenWrt und MikroTik nur über http: Das Kennwort darf in keiner Anfrage stehen
+            const string secret = "Geheim-4711";
+            var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes("admin:" + secret));
+            foreach (var product in new[] { "", "OpenWrt", "MikroTik", "OPNsense" })
+            {
+                using var r = new FakeRouter();
+                r.Route("GET /", _ => (200, "<title>Irgendein Router</title>"));
+                if (product == "OpenWrt") r.Route("POST /ubus", _ => (200, "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":[6]}"));
+                if (product == "MikroTik") r.Route("GET /rest/system/identity", _ => (401, "{\"error\":401,\"message\":\"Unauthorized\"}"));
+                if (product == "OPNsense") r.Route("GET /api/core/firmware/status", _ => (401, "{\"status\":401,\"message\":\"Authentication Failed\"}"));
+                var res = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "admin", secret, "", default, tr064Port: 1, webBase: r.Base);
+                if (r.Requests.Count == 0) throw new Exception("keine Anfrage angekommen");
+                if (r.Requests.Any(q => q.Contains(secret) || q.Contains(basic))) throw new Exception($"Kennwort gesendet ({(product == "" ? "fremder Router" : product)})");
+                if (product == "" ? res.Notes.Count != 0 : !(res.Summary.Contains(product) && res.Summary.Contains("nicht gesendet"))) throw new Exception(product + ": " + res.Summary);
+            }
+            return "fremder Router, OpenWrt, MikroTik, OPNsense";
+        });
+
+        await T("Überwachung: Zertifikate", async () =>
+        {
+            async Task<(bool Ok, double? Ms, string Value, bool Warn)> Check(int fromDays, int toDays)
+            {
+                using var key = System.Security.Cryptography.RSA.Create(2048);
+                var req = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=localhost", key,
+                    System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+                using var temp = req.CreateSelfSigned(DateTimeOffset.Now.AddDays(fromDays), DateTimeOffset.Now.AddDays(toDays));
+                using var cert = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12(
+                    temp.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx, "x"), "x");
+                var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+                l.Start();
+                _ = Task.Run(async () =>
+                {
+                    while (true)
+                    {
+                        System.Net.Sockets.TcpClient c;
+                        try { c = await l.AcceptTcpClientAsync(); } catch { return; }
+                        try
+                        {
+                            using (c)
+                            {
+                                using var ssl = new System.Net.Security.SslStream(c.GetStream());
+                                await ssl.AuthenticateAsServerAsync(cert);
+                                await ssl.ReadAsync(new byte[4096]);
+                                await ssl.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                            }
+                        }
+                        catch { }   // der strenge erste Versuch bricht ab
+                    }
+                });
+                try
+                {
+                    var t = new MonitorTarget { Name = "x", Type = "HTTP", Target = $"https://127.0.0.1:{((System.Net.IPEndPoint)l.LocalEndpoint).Port}/" };
+                    return await MonitorService.RunCheck(t, default);
+                }
+                finally { l.Stop(); }
+            }
+            var old = await Check(-30, -2);
+            if (!old.Ok || !old.Warn || !old.Value.Contains("abgelaufen")) throw new Exception("abgelaufen: " + old);
+            var self = await Check(-1, 30);
+            if (!self.Ok || self.Warn || !self.Value.Contains("Zertifikat")) throw new Exception("selbst signiert im LAN: " + self);
+            return $"{old.Value} (Warnung) · selbst signiert im eigenen Netz ohne Warnung";
         });
 
         // Ubiquiti-Discovery: echte Antwort einer UNAS Pro (gekürzt)
@@ -1141,6 +1286,8 @@ internal sealed class FakeRouter : IDisposable
     private readonly System.Net.HttpListener _l = new();
     private readonly Dictionary<string, Func<Ctx, (int Status, string Body, Dictionary<string, string> Headers)>> _routes = new();
     public string Base { get; }
+    /// <summary>Alle Anfragen (Pfad, Kopfzeilen, Inhalt) – für die Prüfung, was gesendet wurde.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<string> Requests { get; } = new();
 
     public FakeRouter()
     {
@@ -1158,6 +1305,7 @@ internal sealed class FakeRouter : IDisposable
                 try
                 {
                     var body = new StreamReader(c.Request.InputStream).ReadToEnd();
+                    Requests.Enqueue($"{c.Request.RawUrl}\n{c.Request.Headers}\n{body}");
                     var key = c.Request.HttpMethod + " " + c.Request.Url!.AbsolutePath;
                     var (status, text, headers) = _routes.TryGetValue(key, out var f) ? f(new Ctx(c.Request, body)) : (404, "not found", null);
                     c.Response.StatusCode = status;

@@ -53,13 +53,12 @@ public static class SshStore
     internal const string HostsFile = "ssh-hosts.json";
     internal const string KnownHostsFile = "ssh-known-hosts.json";
 
-    public static ObservableCollection<SshHost> Hosts { get; } = new(LoadHosts());
+    public static ObservableCollection<SshHost> Hosts { get; } = new(Clean(JsonStore.LoadList<SshHost>(HostsFile)));
 
     public static event EventHandler Changed;
 
-    private static List<SshHost> LoadHosts() =>
-        JsonStore.LoadList<SshHost>(HostsFile)
-            .Where(h => !string.IsNullOrEmpty(h.Id))
+    private static List<SshHost> Clean(List<SshHost> hosts) =>
+        hosts.Where(h => !string.IsNullOrEmpty(h.Id))
             // nach dem Zusammenführen zweier Geräte kann ein Host doppelt vorkommen – der zuletzt geänderte gilt
             .GroupBy(h => h.Id).Select(g => g.OrderByDescending(h => h.Modified).First())
             .OrderBy(h => h.Group, StringComparer.CurrentCultureIgnoreCase).ThenBy(h => h.Display, StringComparer.CurrentCultureIgnoreCase)
@@ -68,7 +67,8 @@ public static class SshStore
     /// <summary>Neu laden (Änderungen anderer Geräte, Wechsel des Speicherorts) – im UI-Thread aufrufen.</summary>
     public static void Reload()
     {
-        var list = LoadHosts();
+        if (!JsonStore.TryLoadList<SshHost>(HostsFile, out var loaded)) return;   // gerade nicht lesbar: Stand behalten
+        var list = Clean(loaded);
         Hosts.Clear();
         foreach (var h in list) Hosts.Add(h);
         Changed?.Invoke(null, EventArgs.Empty);

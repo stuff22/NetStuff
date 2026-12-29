@@ -49,7 +49,7 @@
                     <DockPanel>
                         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="18,14,10,6">
                             <TextBlock x:Name="SheetTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Content="✕" MinWidth="36" Click="SheetClose_Click" ToolTip.Tip="{l:T 'Schließen'}" />
+                            <Button x:Name="SheetCloseButton" Grid.Column="1" Content="✕" MinWidth="36" Click="SheetClose_Click" ToolTip.Tip="{l:T 'Schließen'}" />
                         </Grid>
                         <WrapPanel x:Name="SheetActions" DockPanel.Dock="Bottom" Margin="16,8,16,14" />
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled">

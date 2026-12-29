@@ -3,7 +3,14 @@ using NetStuff.Infrastructure;
 namespace NetStuff.Services;
 
 /// <summary>Eine neue Funktion bzw. Änderung: was sie tut und wo man sie findet.</summary>
-public sealed record ChangeEntry(string Title, string Text);
+public sealed record ChangeEntry(string Title, string Text, On On = On.All);
+
+/// <summary>
+/// Plattformen, auf denen ein Eintrag erscheint. Der App Store verlangt, dass eine App nicht für andere Plattformen wirbt
+/// (Guideline 2.3.10), und niemand braucht Hinweise auf Funktionen, die es auf dem eigenen Gerät nicht gibt.
+/// </summary>
+[Flags]
+public enum On { Windows = 1, Mac = 2, Ios = 4, Apple = Mac | Ios, Desktop = Windows | Mac, All = Windows | Mac | Ios }
 
 /// <summary>Eine Version im Changelog. Datum null = noch nicht veröffentlicht.</summary>
 public sealed record ChangeVersion(string Version, DateTime? Date, string Headline, params ChangeEntry[] Entries);
@@ -16,11 +23,25 @@ public static class Changelog
 {
     public static readonly ChangeVersion[] Versions =
     {
+        new("1.1.15", null, "Schutz vor Datenverlust und Abfragen nur auf Wunsch",
+            new ChangeEntry("Schutz vor Datenverlust",
+                "Ist eine Datei mit Favoriten, Verlauf, Monitoren, WoL-Geräten oder SSH-Hosts beschädigt, lädt Net-Stuff jetzt die letzte Sicherung und hebt die beschädigte Datei auf, statt sie zu überschreiben. Hat das Cloud-Laufwerk eine Datei noch nicht geladen, werden Ihre Änderungen später zusammengeführt. Hinweise dazu stehen in den Einstellungen beim Speicherort."),
+            new ChangeEntry("Überwachung: Warnung bei ungültigem Zertifikat",
+                "Die HTTP-Prüfung meldet jetzt, wenn das Zertifikat einer Website abgelaufen ist, nicht zum Namen passt oder nicht vertrauenswürdig ist. Selbst signierte Zertifikate im eigenen Netz werden nur angezeigt."),
+            new ChangeEntry("Netzwerkscanner: Router-Kennwort nur verschlüsselt",
+                "Net-Stuff erkennt zuerst den Router und sendet das Kennwort erst danach, und zwar nur über https. Bietet ein OpenWrt- oder MikroTik-Router kein https an, lässt sich die unverschlüsselte Anmeldung bei den Router-Einstellungen im Netzwerkscanner erlauben.", On.Apple),
+            new ChangeEntry("Übersicht: öffentliche IP auf Knopfdruck",
+                "Die Übersicht fragt die öffentliche IP-Adresse, den Provider und den ungefähren Standort nicht mehr von selbst bei externen Diensten ab, sondern über „Öffentliche IP abfragen“. Wer es wie bisher möchte, setzt das Häkchen „Beim Öffnen automatisch abfragen“."),
+            new ChangeEntry("iPhone/iPad: Speicherort wechseln",
+                "Rückfragen erscheinen jetzt auch auf iPhone und iPad. Damit lässt sich der Speicherort in den Einstellungen wieder auf „Nur auf diesem Gerät“ stellen, und beim ersten Start fragt Net-Stuff, wo die Daten liegen sollen.", On.Ios),
+            new ChangeEntry("Mac: Menüleiste und schnellerer Start",
+                "Alle Werkzeuge sind auch über die Menüleiste erreichbar, die Einstellungen mit ⌘ und Komma. Die App ist vorab kompiliert und startet dadurch schneller.", On.Mac)),
+
         new("1.1.14", new DateTime(2026, 12, 4), "Vorbereitung für den App Store",
             new ChangeEntry("Mac: LLDP/CDP und DHCP-Test nur außerhalb des App Store",
-                "Beide brauchen am Mac einen Paketmitschnitt mit Administratorrechten. Das erlaubt Apple im Mac App Store nicht – dort sind sie ausgeblendet. Die Windows-Version ist unverändert."),
+                "Beide brauchen am Mac einen Paketmitschnitt mit Administratorrechten. Das erlaubt Apple im Mac App Store nicht – dort sind sie ausgeblendet.", On.Mac),
             new ChangeEntry("Berechtigungen auf Deutsch und Englisch",
-                "Die Erklärungen bei den Abfragen „Lokales Netzwerk“ und „Standort“ erscheinen jetzt in der Sprache des Systems.")),
+                "Die Erklärungen bei den Abfragen „Lokales Netzwerk“ und „Standort“ erscheinen jetzt in der Sprache des Systems.", On.Apple)),
 
         new("1.1.13", new DateTime(2026, 12, 4), "System-Check für Mac und iPhone/iPad",
             new ChangeEntry("System-Check (bisher PC-System-Check)",
@@ -34,13 +55,17 @@ public static class Changelog
 
         new("1.1.11", new DateTime(2026, 12, 3), "System-Check und vollständiger Blacklist-Check",
             new ChangeEntry("System-Check (System)",
-                "Prüft den eigenen Rechner in etwa 20 Sekunden: Windows-Version und Support, Aktivierung, Hardware, Datenträger mit Zustand und BitLocker, Virenschutz, Firewall, Secure Boot, Updates, Bluescreens und Hardwarefehler der letzten 14 Tage, Problemgeräte, Akku, Autostart, Netzwerk und Uhrzeit. Auf dem Mac: FileVault, Systemintegritätsschutz, Gatekeeper, Firewall, Akku und Absturzberichte. Es wird nur gelesen, nichts verändert."),
+                "Prüft den eigenen Rechner in etwa 20 Sekunden: Windows-Version und Support, Aktivierung, Hardware, Datenträger mit Zustand und BitLocker, Virenschutz, Firewall, Secure Boot, Updates, Bluescreens und Hardwarefehler der letzten 14 Tage, Problemgeräte, Akku, Autostart, Netzwerk und Uhrzeit. Auf dem Mac: FileVault, Systemintegritätsschutz, Gatekeeper, Firewall, Akku und Absturzberichte. Es wird nur gelesen, nichts verändert.", On.Windows),
+            new ChangeEntry("System-Check (System)",
+                "Prüft das eigene Gerät und zeigt Probleme mit einer Anleitung zur Behebung. Es wird nur gelesen, nichts verändert.", On.Apple),
             new ChangeEntry("Blacklist-Check (DNS & Domains)",
                 "Prüft eine IP-Adresse, Domain oder E-Mail-Adresse gegen rund 35 IP- und 4 Domain-Blacklists (Spamhaus, SpamCop, Barracuda, UCEPROTECT, NiX Spam, SURBL, URIBL …). Bei einer Domain werden alle Web- und Mailserver geprüft. Treffer zeigen Grund, Bedeutung und den Link zum Austragen; dazu Reverse-DNS und Provider. Abgeschaltete oder gesperrte Listen werden erkannt und führen nicht zu falschen Treffern.")),
 
         new("1.1.10", new DateTime(2026, 12, 1), "Cloud-Speicher und SSH-Client",
             new ChangeEntry("Cloud-Speicher (Einstellungen)",
-                "Projekte, Favoriten, Verlauf, WoL-Geräte, Monitore, WLAN-Messpunkte, Firmendaten und Logo liegen jetzt im Ordner „Net-Stuff“ Ihres Cloud-Laufwerks (OneDrive, iCloud Drive, Dropbox, Google Drive) und sind damit auf allen Geräten gleich. Windows wählt das Laufwerk beim ersten Start selbst, am Mac und iPhone/iPad wählen Sie den Ordner einmal aus. Wichtig: auf allen Geräten denselben Dienst verwenden."),
+                "Projekte, Favoriten, Verlauf, WoL-Geräte, Monitore, WLAN-Messpunkte, Firmendaten und Logo liegen jetzt im Ordner „Net-Stuff“ Ihres Cloud-Laufwerks (OneDrive, iCloud Drive, Dropbox, Google Drive) und sind damit auf allen Geräten gleich. Windows wählt das Laufwerk beim ersten Start selbst, am Mac und iPhone/iPad wählen Sie den Ordner einmal aus. Wichtig: auf allen Geräten denselben Dienst verwenden.", On.Windows),
+            new ChangeEntry("Cloud-Speicher (Einstellungen)",
+                "Projekte, Favoriten, Verlauf, WoL-Geräte, Monitore, WLAN-Messpunkte, Firmendaten und Logo liegen jetzt im Ordner „Net-Stuff“ Ihres Cloud-Laufwerks (OneDrive, iCloud Drive, Dropbox, Google Drive) und sind damit auf allen Geräten gleich. Sie wählen den Ordner einmal aus. Wichtig: auf allen Geräten denselben Dienst verwenden.", On.Apple),
             new ChangeEntry("SSH-Client (Erreichbarkeit)",
                 "Hosts in Gruppen speichern und per Doppelklick verbinden, mehrere Sitzungen in Reitern. Passwörter und Schlüssel liegen verschlüsselt in einem Tresor mit Master-Passwort – über den Cloud-Speicher auf allen Geräten. Das Terminal kann Farben, vim, htop und mc; neue Server-Schlüssel werden vor dem ersten Verbinden bestätigt."),
             new ChangeEntry("Externe Dienste (Einstellungen)",
@@ -48,23 +73,23 @@ public static class Changelog
 
         new("1.1.9", new DateTime(2026, 11, 29), "Löschen auch aus den Aufräum-Vorschlägen",
             new ChangeEntry("Speicher-Checker: Löschen aus „Aufräumen“ und „Versionen“",
-                "Vorschläge und ältere Dateiversionen lassen sich direkt löschen (Entf-Taste, Rechtsklick). Als „Nicht löschen“ markierte Einträge und die zu behaltende Version werden dabei übersprungen."),
+                "Vorschläge und ältere Dateiversionen lassen sich direkt löschen (Entf-Taste, Rechtsklick). Als „Nicht löschen“ markierte Einträge und die zu behaltende Version werden dabei übersprungen.", On.Desktop),
             new ChangeEntry("Schmale Bildschirme",
                 "Am iPhone und in schmalen Fenstern zeigen alle Werkzeuge Karten statt breiter Tabellen.")),
 
         new("1.1.8", new DateTime(2026, 11, 29), "Speicher-Checker kann löschen",
             new ChangeEntry("Löschen im Speicher-Checker",
-                "Markierte Ordner und Dateien wandern in den Papierkorb – mit Rückfrage. Auf Netzlaufwerken ohne Papierkorb wird erst nach einer zweiten Bestätigung endgültig gelöscht. Duplikate lassen sich gruppenweise bereinigen, die erste Datei jeder Gruppe bleibt erhalten.")),
+                "Markierte Ordner und Dateien wandern in den Papierkorb – mit Rückfrage. Auf Netzlaufwerken ohne Papierkorb wird erst nach einer zweiten Bestätigung endgültig gelöscht. Duplikate lassen sich gruppenweise bereinigen, die erste Datei jeder Gruppe bleibt erhalten.", On.Desktop)),
 
-        new("1.1.7", new DateTime(2026, 11, 29), "Exif-Checker auch unter Windows",
+        new("1.1.7", new DateTime(2026, 11, 29), "Exif-Checker und Löschvorschläge",
             new ChangeEntry("Exif-Checker (System)",
                 "Zeigt die versteckten Metadaten eines Fotos: Kamera, Aufnahmezeit, GPS-Standort auf der Karte, Seriennummern und Bearbeitungsprogramm. Erstellt auf Wunsch eine Kopie ohne Metadaten – praktisch vor dem Versenden."),
             new ChangeEntry("Speicher-Checker: Löschvorschläge",
-                "Der Reiter „Aufräumen“ stuft Kandidaten nach Gefahr ein (gefahrlos, prüfen, nicht löschen); „Versionen“ findet mehrere Fassungen derselben Datei und vergleicht sie mit der neuesten.")),
+                "Der Reiter „Aufräumen“ stuft Kandidaten nach Gefahr ein (gefahrlos, prüfen, nicht löschen); „Versionen“ findet mehrere Fassungen derselben Datei und vergleicht sie mit der neuesten.", On.Desktop)),
 
         new("1.1.6", new DateTime(2026, 11, 26), "Speicher-Checker und besserer Netzwerkscanner",
             new ChangeEntry("Speicher-Checker (System)",
-                "Zeigt wie TreeSize, was den Platz belegt – auch auf Netzlaufwerken und NAS-Freigaben: Ordnerbaum, größte Dateien, Dateitypen, alte Dateien und Duplikate. Cloud-Platzhalter werden erkannt und nicht heruntergeladen."),
+                "Zeigt wie TreeSize, was den Platz belegt – auch auf Netzlaufwerken und NAS-Freigaben: Ordnerbaum, größte Dateien, Dateitypen, alte Dateien und Duplikate. Cloud-Platzhalter werden erkannt und nicht heruntergeladen.", On.Desktop),
             new ChangeEntry("Netzwerkscanner",
                 "Ermittelt MAC-Adresse, Modell und Seriennummer zusätzlich über den Router und die Geräte selbst – auch dort, wo die eigene ARP-Tabelle nicht reicht.")),
 
@@ -76,7 +101,7 @@ public static class Changelog
 
         new("1.1.4", new DateTime(2026, 11, 25), "Net-Stuff für Mac, iPhone und iPad",
             new ChangeEntry("Mac, iPhone und iPad",
-                "Alle Werkzeuge gibt es jetzt auch für macOS und iOS – mit derselben Bedienung wie unter Windows."),
+                "Net-Stuff gibt es jetzt für macOS und iOS – mit derselben Bedienung auf allen Geräten."),
             new ChangeEntry("CMS-Checker: Schnittstellen",
                 "Wertet bei WordPress, Joomla, Shopware, TYPO3 und weiteren Systemen die öffentlichen Schnittstellen aus: Plugins, Inhalte, öffentlich sichtbare Benutzer und offene Endpunkte."),
             new ChangeEntry("Verständliche Fehlermeldungen",
@@ -90,11 +115,18 @@ public static class Changelog
     private static int Compare(string a, string b) =>
         Version.TryParse(a, out var va) && Version.TryParse(b, out var vb) ? va.CompareTo(vb) : string.CompareOrdinal(a, b);
 
+    /// <summary>Einträge, die auf dieser Plattform gelten.</summary>
+    private static IEnumerable<ChangeEntry> EntriesHere(ChangeVersion v)
+    {
+        var here = OperatingSystem.IsIOS() ? On.Ios : OperatingSystem.IsMacOS() ? On.Mac : On.Windows;
+        return v.Entries.Where(e => (e.On & here) != 0);
+    }
+
     /// <summary>Abschnitte für die Seite „Neues“ – neueste Version zuerst.</summary>
     public static List<CheckSection> Sections()
     {
         var current = CurrentVersion;
-        return Versions.Select(v =>
+        return Versions.Where(v => EntriesHere(v).Any()).Select(v =>
         {
             var state = Compare(v.Version, current) switch
             {
@@ -103,7 +135,7 @@ public static class Changelog
                 _ => "",
             };
             var title = L.F("Version {0}", v.Version) + (v.Date is { } d ? $" · {d:d}" : "") + state;
-            return new CheckSection(title, v.Entries.Select(e => new CheckItem(e.Title, e.Text, Compare(v.Version, current) >= 0 ? Level.Ok : Level.Info)), v.Headline);
+            return new CheckSection(title, EntriesHere(v).Select(e => new CheckItem(e.Title, e.Text, Compare(v.Version, current) >= 0 ? Level.Ok : Level.Info)), v.Headline);
         }).ToList();
     }
 
@@ -116,7 +148,7 @@ public static class Changelog
         var s = AppSettings.Current;
         var current = CurrentVersion;
         if (s.LastSeenVersion == current) return false;
-        bool show = Versions.Any(v => v.Version == current);
+        bool show = Versions.Any(v => v.Version == current && EntriesHere(v).Any());
         s.LastSeenVersion = current;
         s.SaveLocal();
         return show;

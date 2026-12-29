@@ -13,8 +13,10 @@ public static class SelfTest
     {
         var sb = new StringBuilder();
         void Log(string s) => sb.AppendLine(s);
+        var (part, parts) = CoreSelfTest.PartFrom(Environment.GetCommandLineArgs());
         async Task T(string name, Func<Task<string>> f)
         {
+            if (part != 1) return;   // aufgeteilter Lauf: WPF-Tests laufen im ersten Teil
             try { Log($"PASS {name}: {await f()}"); }
             catch (Exception ex) { Log($"FAIL {name}: {ex.GetType().Name}: {ex.Message}"); }
         }
@@ -46,7 +48,7 @@ public static class SelfTest
             return Task.FromResult($"{cases.Length} Fälle korrekt");
         });
 
-        sb.Append(await CoreSelfTest.RunAsync(Environment.GetCommandLineArgs().Contains("--copytest")));
+        sb.Append(await CoreSelfTest.RunAsync(Environment.GetCommandLineArgs().Contains("--copytest"), null, part, parts));
         File.WriteAllText(outFile, sb.ToString());
     }
 }

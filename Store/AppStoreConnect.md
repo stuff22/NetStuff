@@ -1,6 +1,6 @@
 # Net-Stuff – Angaben für App Store Connect (iOS/iPadOS und macOS)
 
-Stand: 4. Dezember 2026, Version 1.1.14 (macOS Build 14, iOS Build 15).
+Stand: 26. Dezember 2026, Version 1.1.15 (macOS Build 15, iOS Build 16) – Pakete müssen am Mac noch gebaut werden.
 Beide Plattformen laufen unter **einem** App-Eintrag (gleiche Bundle-ID `at.itstuff.netstuff`), jede Plattform
 hat aber eigene Versionsseite, Screenshots und Prüfung.
 
@@ -10,8 +10,8 @@ hat aber eigene Versionsseite, Screenshots und Prüfung.
 
 | Plattform | Datei |
 |---|---|
-| macOS | `Desktop/bin/appstore/Net-Stuff-1.1.14-14.pkg` |
-| iOS/iPadOS | `iOS/bin.nosync/appstore/Net-Stuff-iOS-1.1.14-15.ipa` |
+| macOS | `Desktop/bin/appstore/Net-Stuff-1.1.15-15.pkg` |
+| iOS/iPadOS | `iOS/bin.nosync/appstore/Net-Stuff-iOS-1.1.15-16.ipa` |
 
 Nach dem Upload erscheint bei jedem Build in TestFlight „Fehlende Compliance“ – siehe Abschnitt 5.
 
@@ -96,7 +96,9 @@ results for a customer or project.
 
 3. HOW TO USE (no login, no sample files needed)
 Every tool is in the sidebar (on iPhone: menu button). Enter a target and tap/click the start button.
-- Overview: network interfaces, gateway, DNS servers, public IP (shown at launch).
+- Overview (shown at launch): network interfaces, gateway and DNS servers, read from the device. "Check public IP"
+  asks ipify.org and ip-api.com for the public IP address and provider; this only happens on request (or at launch if the
+  user ticks "Check automatically when opened"; off by default).
 - Ping: enter "apple.com" -> Start.
 - Traceroute & Map: enter "apple.com" -> Start; the route is shown on a map.
 - Network Scanner: Start -> lists devices on the local network with open services. Requires the Local
@@ -121,8 +123,9 @@ macOS only:
 4. EXTERNAL SERVICES
 The app has no backend, no accounts, no analytics, no ads and no tracking. Requests go directly from the
 device, and only when the user runs the corresponding tool:
-- ip-api.com: approximate location of router/mail server IP addresses (Traceroute map, Email Header)
-- api.ipify.org: the device's public IP address (Overview)
+- ip-api.com: approximate location of router/mail server IP addresses (Traceroute map, Email Header); provider and
+  approximate location of the device's own public IP address (Overview, "Check public IP")
+- api.ipify.org, api6.ipify.org: the device's public IP address (Overview, "Check public IP")
 - speed.cloudflare.com: speed test
 - tile.openstreetmap.org: map tiles
 - rdap.org and public Whois servers (IANA, DENIC, Verisign, ARIN ...): domain/IP registration data
@@ -142,9 +145,9 @@ None. The app works the same in all regions. The interface is available in Germa
 Not applicable. Map data © OpenStreetMap contributors (attribution shown in the app).
 
 NOTE ON PLATFORM LIMITATIONS
-Some tools of the Windows version are intentionally not included: on iOS/iPadOS the Wi-Fi scanner, Wi-Fi
-survey, LLDP/CDP, DHCP test, website copier and disk usage (iOS does not allow them); on macOS (App Store)
-LLDP/CDP and the DHCP test, because they would require a packet capture with root privileges. The local
+Some tools are not available on every device: the Wi-Fi scanner, Wi-Fi survey, website copier and disk usage are
+Mac only, because iOS/iPadOS does not provide the necessary access. LLDP/CDP and the DHCP test are not offered in
+the App Store version, because they would require a packet capture with root privileges. The local
 network tools need the Local Network permission, which can also be enabled later in Settings -> Privacy &
 Security -> Local Network -> Net-Stuff.
 ```
@@ -193,7 +196,7 @@ Messungen pro Kunde oder Standort sammeln und als PDF- oder HTML-Bericht mit eig
 DATENSCHUTZ
 Kein Konto, keine Werbung, kein Tracking. Alle Prüfungen laufen direkt vom Gerät; Daten bleiben auf dem Gerät bzw. im eigenen Cloud-Laufwerk.
 
-Oberfläche auf Deutsch und Englisch. Auch für Windows im Microsoft Store erhältlich.
+Oberfläche auf Deutsch und Englisch.
 ```
 
 ### Beschreibung – Englisch
@@ -229,7 +232,7 @@ Collect measurements per customer or site and share them as a PDF or HTML report
 PRIVACY
 No account, no ads, no tracking. All checks run directly from your device; data stays on the device or in your own cloud drive.
 
-Interface in German and English. Also available for Windows in the Microsoft Store.
+Interface in German and English.
 ```
 
 ### Schlüsselwörter (max. 100 Zeichen, mit Komma, ohne Leerzeichen)
@@ -239,8 +242,8 @@ Interface in German and English. Also available for Windows in the Microsoft Sto
 
 ### Neuerungen in dieser Version
 
-- DE: `System-Check für Mac und iPhone/iPad: prüft Betriebssystem-Version, Speicherplatz, Sicherheit (Gerätecode, Face ID, Gatekeeper, Firewall), Updates und Akku – jeweils mit Anleitung zur Behebung. Berechtigungsabfragen jetzt auf Deutsch und Englisch.`
-- EN: `System Check for Mac and iPhone/iPad: checks OS version, storage, security (passcode, Face ID, Gatekeeper, firewall), updates and battery – each with instructions to fix. Permission prompts now in German and English.`
+- DE: `Mehr Schutz vor Datenverlust: Beschädigte Dateien werden aus einer Sicherung wiederhergestellt. Die öffentliche IP wird nur noch auf Knopfdruck abgefragt. Mac: Menüleiste mit allen Werkzeugen und schnellerer Start. System-Check für Mac und iPhone/iPad: prüft Betriebssystem-Version, Speicherplatz, Sicherheit (Gerätecode, Face ID, Gatekeeper, Firewall), Updates und Akku – jeweils mit Anleitung zur Behebung. Berechtigungsabfragen jetzt auf Deutsch und Englisch.`
+- EN: `Better protection against data loss: damaged files are restored from a backup. The public IP is only checked on request. Mac: menu bar with all tools and faster start. System Check for Mac and iPhone/iPad: checks OS version, storage, security (passcode, Face ID, Gatekeeper, firewall), updates and battery – each with instructions to fix. Permission prompts now in German and English.`
 
 ### Screenshots (Pflichtgrößen)
 
@@ -257,7 +260,8 @@ auf iOS keinen WLAN-Scanner). Keine Windows-Screenshots verwenden.
 
 ## 8. Datenschutzerklärung – nötige Ergänzung
 
-**Erledigt am 4.12.2026** (Abschnitt 10 angepasst, 10.6 neu). Ursprünglicher Stand: Abschnitt 10 nannte nur Microsoft Store und **Mac** App Store und
+**Erledigt am 4.12.2026** (Abschnitt 10 angepasst, 10.6 neu). **Offen seit 1.1.15:** In 10.6 bei ip-api.com ergänzen, dass die
+Übersicht auf Knopfdruck auch Provider und ungefähren Standort des eigenen Anschlusses abfragt (Text unten ist schon angepasst). Ursprünglicher Stand: Abschnitt 10 nannte nur Microsoft Store und **Mac** App Store und
 nicht die Anfragen an externe Dienste. Apple verlangt (Guideline 5.1.1), dass die Richtlinie sagt, welche Daten an
 wen gehen. Vorschlag:
 
@@ -271,7 +275,8 @@ wen gehen. Vorschlag:
 > Net-Stuff ist ein Netzwerk-Diagnosewerkzeug. Wenn Sie ein Werkzeug starten, verbindet sich die App direkt von
 > Ihrem Gerät mit den dafür nötigen Diensten; dabei sehen diese Ihre IP-Adresse und die geprüfte Adresse. Wir
 > erhalten diese Daten nicht. Verwendet werden: ip-api.com (ungefährer Standort von IP-Adressen für Traceroute und
-> E-Mail-Header), api.ipify.org (eigene öffentliche IP-Adresse), speed.cloudflare.com (Speedtest),
+> E-Mail-Header, in der Übersicht auf Knopfdruck auch Provider und ungefährer Standort Ihres eigenen Anschlusses),
+> api.ipify.org (eigene öffentliche IP-Adresse, auf Knopfdruck), speed.cloudflare.com (Speedtest),
 > tile.openstreetmap.org (Kartenkacheln), rdap.org und öffentliche Whois-Server (Domain- und IP-Registrierung),
 > standards-oui.ieee.org und wireshark.org (Herstellerliste für MAC-Adressen), time.windows.com, time.apple.com und
 > pool.ntp.org (Uhrzeitvergleich), öffentliche DNS-Resolver und DNS-Blacklists (DNS- und Mail-Prüfung) sowie

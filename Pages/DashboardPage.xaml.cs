@@ -27,22 +27,41 @@ public partial class DashboardPage : ToolPage
     }
 
     private bool _loaded;
+    private bool _publicShown;   // in dieser Sitzung schon abgefragt – dann aktualisiert „Aktualisieren“ sie mit
 
     public DashboardPage()
     {
         InitializeComponent();
+        AutoBox.IsChecked = AppSettings.Current.AutoPublicInfo;
     }
 
     public override void OnNavigatedTo(object parameter)
     {
-        if (!_loaded) { _loaded = true; _ = LoadAsync(); }
+        if (!_loaded) { _loaded = true; Load(AppSettings.Current.AutoPublicInfo); }
     }
 
-    private void Refresh_Click(object sender, RoutedEventArgs e) => _ = LoadAsync();
+    private void Refresh_Click(object sender, RoutedEventArgs e) => Load(_publicShown);
+    private void Public_Click(object sender, RoutedEventArgs e) => _ = LoadPublicAsync();
 
-    private async Task LoadAsync()
+    private void Auto_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.AutoPublicInfo = AutoBox.IsChecked == true;
+        AppSettings.Current.SaveLocal();
+        if (AutoBox.IsChecked == true && !_publicShown) _ = LoadPublicAsync();
+    }
+
+    /// <summary>Adapter liest die App vom Gerät; die öffentliche IP kommt von externen Diensten und wird nur auf Wunsch abgefragt.</summary>
+    private void Load(bool withPublic)
     {
         AdapterList.ItemsSource = NetworkOverview.Adapters().Select(a => new AdapterView(a)).ToList();
+        if (withPublic) _ = LoadPublicAsync();
+        else PublicList.ItemsSource = new[] { new CheckItem("Öffentliche IP", NetworkOverview.PublicInfoHint) };
+    }
+
+    private async Task LoadPublicAsync()
+    {
+        _publicShown = true;
+        PublicButton.IsEnabled = false;
         PublicList.ItemsSource = new[] { new CheckItem("Öffentliche IP", "wird ermittelt …") };
         try
         {
@@ -52,5 +71,6 @@ public partial class DashboardPage : ToolPage
         {
             PublicList.ItemsSource = new[] { new CheckItem("Fehler", NetUtil.ErrorText(ex), Level.Bad) };
         }
+        finally { PublicButton.IsEnabled = true; }
     }
 }

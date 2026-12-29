@@ -77,6 +77,8 @@ public class NetScanSettings
     public string Router { get; set; } = "";
     public string RouterUser { get; set; } = "";
     public string RouterPassword { get; set; } = "";
+    /// <summary>Kennwort auch über http senden (OpenWrt/MikroTik ohne https). Standard: nein.</summary>
+    public bool RouterAllowHttp { get; set; }
     /// <summary>SNMP-Community für die ARP-Tabelle des Routers; leer = keine SNMP-Abfrage.</summary>
     public string SnmpCommunity { get; set; } = "";
 
@@ -122,7 +124,7 @@ public static class NetworkScanner
                 var r = router;
                 routerTask = Task.Run(async () =>
                 {
-                    try { return await RouterHosts.QueryAsync(r, s.RouterUser, s.RouterPassword, s.SnmpCommunity, ct, kind: s.RouterKind); }
+                    try { return await RouterHosts.QueryAsync(r, s.RouterUser, s.RouterPassword, s.SnmpCommunity, ct, kind: s.RouterKind, allowHttp: s.RouterAllowHttp); }
                     catch (OperationCanceledException) { throw; }
                     catch { return null; }
                 }, ct);
@@ -480,6 +482,9 @@ public static class NetworkOverview
         }
         return list;
     }
+
+    /// <summary>Text der Übersicht, solange die öffentliche IP noch nicht abgefragt wurde.</summary>
+    public const string PublicInfoHint = "noch nicht abgefragt – IP, Provider und ungefährer Standort kommen von ipify.org und ip-api.com";
 
     /// <summary>Öffentliche IPv4/IPv6, Provider, Organisation, Standort, AS und Reverse-DNS.</summary>
     public static async Task<List<CheckItem>> PublicInfoAsync(CancellationToken ct = default)

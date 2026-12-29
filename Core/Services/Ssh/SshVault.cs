@@ -46,7 +46,7 @@ public static class SshVault
 
     private static string FilePath => Path.Combine(CloudStorage.Dir, FileName);
 
-    public static bool Exists => File.Exists(FilePath);
+    public static bool Exists => CloudStorage.Exists(FilePath);
     public static bool IsUnlocked => _key != null;
     public static bool CanRemember => DeviceStore != null;
 

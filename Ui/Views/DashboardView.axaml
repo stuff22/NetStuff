@@ -13,6 +13,10 @@
         <ScrollViewer>
             <StackPanel>
                 <StackPanel x:Name="PublicPanel" />
+                <WrapPanel Margin="2,0,0,8">
+                    <Button x:Name="PublicButton" Content="{l:T 'Öffentliche IP abfragen'}" Click="Public_Click" Margin="0,0,16,6" />
+                    <CheckBox x:Name="AutoBox" Content="{l:T 'Beim Öffnen automatisch abfragen'}" IsCheckedChanged="Auto_Changed" Margin="0,0,0,6" />
+                </WrapPanel>
                 <TextBlock Text="{l:T 'Netzwerkadapter'}" FontSize="16" FontWeight="SemiBold" Margin="2,8,0,8" />
                 <UniformGrid x:Name="AdapterGrid" Columns="2" />
             </StackPanel>

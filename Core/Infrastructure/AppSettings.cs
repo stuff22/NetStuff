@@ -40,10 +40,14 @@ public class AppSettings
     public string ScanRouterUser { get; set; } = "";
     public string ScanSnmpCommunity { get; set; } = "";
     public string ScanRouterKind { get; set; } = "Auto";
+    public bool ScanRouterAllowHttp { get; set; }
     public bool ScanDeviceProbes { get; set; } = true;
     public bool ScanOptionsExpanded { get; set; } = true;
     /// <summary>Version, deren „Neues“ zuletzt gezeigt wurde (nach einem Update öffnet sich „Neues“ einmal).</summary>
     public string LastSeenVersion { get; set; }
+
+    /// <summary>Übersicht: öffentliche IP und Provider beim Öffnen automatisch abfragen (ipify.org, ip-api.com). Standard: nur auf Knopfdruck.</summary>
+    public bool AutoPublicInfo { get; set; }
 
     /// <summary>Net-Stuff-Ordner im Cloud-Laufwerk. null = noch nicht entschieden (automatisch suchen), "" = nur auf diesem Gerät.</summary>
     public string CloudFolder { get; set; }
@@ -67,12 +71,19 @@ public class AppSettings
 
     private static AppSettings LoadLocal()
     {
-        try
+        for (int i = 0; ; i++)
         {
-            if (File.Exists(FilePath)) return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            try
+            {
+                if (!File.Exists(FilePath)) return new AppSettings();
+                if (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) is { } s) return s;
+                break;
+            }
+            catch (JsonException) { JsonStore.SetAside(FilePath); break; }
+            catch (IOException) when (i < 3) { Thread.Sleep(100); }
+            catch { break; }
         }
-        catch { }
-        return new AppSettings();
+        return JsonStore.ReadBackup<AppSettings>("settings.json") ?? new AppSettings();
     }
 
     [JsonIgnore]
@@ -82,33 +93,68 @@ public class AppSettings
         LogoFile = LogoFile, IperfServer = IperfServer,
     };
 
+    private static string SharedPath => Path.Combine(CloudStorage.Dir, CloudStorage.SharedSettingsFile);
+    private bool _sharedUnsure;   // gemeinsame Datei war beim letzten Laden nicht lesbar – vor dem Speichern erst nachsehen
+
     /// <summary>Gemeinsame Einstellungen aus dem Cloud-Ordner übernehmen (falls dort vorhanden).</summary>
     public void ReloadShared()
     {
+        if (!TryReadShared(out var sh)) { _sharedUnsure = true; return; }
+        _sharedUnsure = false;
+        if (sh == null) return;
+        CompanyName = sh.CompanyName ?? "";
+        Technician = sh.Technician ?? "";
+        CompanyContact = sh.CompanyContact ?? "";
+        LogoFile = sh.LogoFile ?? "";
+        IperfServer = sh.IperfServer ?? "";
+    }
+
+    /// <summary>false = gerade nicht lesbar; null = nicht vorhanden oder beschädigt (dann gesichert, es gelten die Werte dieses Geräts).</summary>
+    private static bool TryReadShared(out SharedSettings shared)
+    {
+        shared = null;
         try
         {
-            var text = CloudStorage.ReadAllText(Path.Combine(CloudStorage.Dir, CloudStorage.SharedSettingsFile));
-            if (text == null || JsonSerializer.Deserialize<SharedSettings>(text) is not { } sh) return;
-            CompanyName = sh.CompanyName ?? "";
-            Technician = sh.Technician ?? "";
-            CompanyContact = sh.CompanyContact ?? "";
-            LogoFile = sh.LogoFile ?? "";
-            IperfServer = sh.IperfServer ?? "";
+            var text = CloudStorage.ReadAllText(SharedPath);
+            if (text != null) shared = JsonSerializer.Deserialize<SharedSettings>(text);
+            return true;
         }
-        catch { }
+        catch (JsonException) { return JsonStore.SetAside(SharedPath); }
+        catch { return false; }
     }
 
     /// <summary>Speichert die Geräteeinstellungen und die gemeinsamen im Cloud-Ordner.</summary>
     public void Save()
     {
         SaveLocal();
-        try { CloudStorage.WriteAllText(Path.Combine(CloudStorage.Dir, CloudStorage.SharedSettingsFile), JsonSerializer.Serialize(Shared, Indented)); } catch { }
+        if (_sharedUnsure)
+        {
+            if (!TryReadShared(out var sh)) return;   // unbekannter Stand in der Cloud: nicht überschreiben
+            if (sh != null)
+            {
+                // leere Felder dieses Geräts nicht über vorhandene Angaben schreiben
+                static string Fill(string mine, string other) => string.IsNullOrEmpty(mine) ? other ?? "" : mine;
+                CompanyName = Fill(CompanyName, sh.CompanyName);
+                Technician = Fill(Technician, sh.Technician);
+                CompanyContact = Fill(CompanyContact, sh.CompanyContact);
+                LogoFile = Fill(LogoFile, sh.LogoFile);
+                IperfServer = Fill(IperfServer, sh.IperfServer);
+            }
+            _sharedUnsure = false;
+        }
+        try { CloudStorage.WriteAllText(SharedPath, JsonSerializer.Serialize(Shared, Indented)); } catch { }
     }
 
     /// <summary>Nur die Geräteeinstellungen (settings.json im lokalen Datenordner).</summary>
     public void SaveLocal()
     {
-        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Indented)); } catch { }
+        try
+        {
+            var json = JsonSerializer.Serialize(this, Indented);
+            JsonStore.WriteAtomic(FilePath, json);
+            JsonStore.WriteBackup("settings.json", json);
+        }
+        catch { }
     }
 
     /// <summary>Vollständiger Pfad zum Logo (liegt im gemeinsamen Ordner, damit es auf allen Geräten in den Berichten erscheint).</summary>
@@ -141,24 +187,4 @@ public class AppSettings
     public string EffectiveLanguage =>
         Language is "de" or "en" ? Language
         : System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? "de" : "en";
-}
-
-/// <summary>Einfacher JSON-Speicher für Listen – im gemeinsamen Ordner (Cloud), siehe <see cref="CloudStorage"/>.</summary>
-public static class JsonStore
-{
-    public static List<T> LoadList<T>(string file)
-    {
-        try
-        {
-            var text = CloudStorage.ReadAllText(Path.Combine(CloudStorage.Dir, file));
-            if (text != null) return JsonSerializer.Deserialize<List<T>>(text) ?? new();
-        }
-        catch { }
-        return new();
-    }
-
-    public static void SaveList<T>(string file, IEnumerable<T> items)
-    {
-        try { CloudStorage.WriteAllText(Path.Combine(CloudStorage.Dir, file), JsonSerializer.Serialize(items.ToList(), new JsonSerializerOptions { WriteIndented = true })); } catch { }
-    }
 }

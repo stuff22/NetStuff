@@ -3,6 +3,7 @@ using NetStuff.Diagnostics;
 using NetStuff.Infrastructure;
 
 // Aufruf: dotnet run --project CoreTests [-- --live] [--lang en]
+// Schneller in mehreren Prozessen gleichzeitig: --part 1/4, --part 2/4 … (zusammen laufen alle Tests)
 var lang = Array.IndexOf(args, "--lang") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : "de";
 L.Init(lang);
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -68,7 +69,8 @@ if (Array.IndexOf(args, "--exif") is var ei and >= 0 && ei + 1 < args.Length)
     return 0;
 }
 
-var result = await CoreSelfTest.RunAsync(args.Contains("--live"), Console.WriteLine);
+var (part, parts) = CoreSelfTest.PartFrom(args);
+var result = await CoreSelfTest.RunAsync(args.Contains("--live"), Console.WriteLine, part, parts);
 var lines = result.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 int pass = lines.Count(l => l.StartsWith("PASS")), fail = lines.Count(l => l.StartsWith("FAIL"));
 Console.WriteLine();

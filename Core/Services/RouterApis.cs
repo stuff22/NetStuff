@@ -14,7 +14,7 @@ namespace NetStuff.Services;
 /// </summary>
 public static partial class RouterHosts
 {
-    internal sealed class WebApiContext(IPAddress router, string user, string password, string webBase, bool explicitKind, RouterHostResult result)
+    internal sealed class WebApiContext(IPAddress router, string user, string password, string webBase, bool explicitKind, bool allowHttp, RouterHostResult result)
     {
         public IPAddress Router { get; } = router;
         public string User { get; } = user;
@@ -22,6 +22,15 @@ public static partial class RouterHosts
         public bool Explicit { get; } = explicitKind;
         public RouterHostResult Result { get; } = result;
         public bool HasCredentials => Password != "";
+
+        /// <summary>
+        /// Darf das Kennwort an diese Adresse? Über https immer, unverschlüsselt nur mit ausdrücklicher Erlaubnis.
+        /// Ohne eingegebenes Kennwort gibt es nichts zu schützen (Werkszustand).
+        /// </summary>
+        public bool MayLogin(string url) => allowHttp || !HasCredentials || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
+        public void NoteHttpOnly(string product) =>
+            Note(L.F("{0} ist nur unverschlüsselt (http) erreichbar – Kennwort nicht gesendet. Bei Bedarf „Anmeldung auch unverschlüsselt (http) erlauben“ einschalten.", product));
 
         public string Https(string path) => (webBase ?? $"https://{Router}") + path;
         public string Http(string path) => (webBase ?? $"http://{Router}") + path;
@@ -169,18 +178,21 @@ public static partial class RouterHosts
                 return arr.Count == 2 && arr[0].GetInt32() == 0 ? arr[1].Clone() : default(JsonElement);
             }
 
-            // Anmelden (Standardbenutzer root); erst http, dann https
-            foreach (var u in new[] { w.Http("/ubus"), w.Https("/ubus") }.Distinct())
+            // Erst ohne Kennwort prüfen, ob dort überhaupt ubus antwortet, dann anmelden (Standardbenutzer root); https vor http
+            const string noSession = "00000000000000000000000000000000";
+            foreach (var u in new[] { w.Https("/ubus"), w.Http("/ubus") }.Distinct())
             {
                 url = u;
                 JsonElement? login;
                 try
                 {
-                    login = await Call("00000000000000000000000000000000", "session", "login",
+                    if (await Call(noSession, "session", "access", null) == null) continue; // kein ubus
+                    if (!w.MayLogin(u)) { w.NoteHttpOnly("OpenWrt"); return; }
+                    login = await Call(noSession, "session", "login",
                         new Dictionary<string, object> { ["username"] = w.User == "" ? "root" : w.User, ["password"] = w.Password });
                 }
                 catch (HttpRequestException) { continue; }
-                if (login == null) continue; // kein ubus
+                if (login == null) continue;
                 session = login.Value.ValueKind == JsonValueKind.Object ? Str(login.Value, "ubus_rpc_session") : "";
                 break;
             }
@@ -227,18 +239,23 @@ public static partial class RouterHosts
         {
             using var http = w.Client();
             var user = w.User == "" ? "admin" : w.User;
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
-                Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{w.Password}")));
+            var login = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{w.Password}")));
 
             string baseUrl = null;
             foreach (var b in new[] { w.Https(""), w.Http("") }.Distinct())
             {
                 try
                 {
+                    // Erst ohne Kennwort: RouterOS antwortet auch ohne Anmeldung mit JSON {"error":401,"message":"Unauthorized"}
+                    http.DefaultRequestHeaders.Authorization = null;
                     var r = await SendAsync(http, new HttpRequestMessage(HttpMethod.Get, b + "/rest/system/identity"), ct);
-                    // RouterOS antwortet auch ohne gültige Anmeldung mit JSON {"error":401,"message":"Unauthorized"}
-                    if (r.Status == HttpStatusCode.Unauthorized && r.Body.Contains("\"error\"") ||
-                        r.Status == HttpStatusCode.OK && r.Body.Contains("\"name\""))
+                    bool IsRouterOs() => r.Status == HttpStatusCode.Unauthorized && r.Body.Contains("\"error\"") ||
+                                         r.Status == HttpStatusCode.OK && r.Body.Contains("\"name\"");
+                    if (!IsRouterOs()) continue;
+                    if (!w.MayLogin(b)) { w.NoteHttpOnly("MikroTik"); return; }
+                    http.DefaultRequestHeaders.Authorization = login;
+                    r = await SendAsync(http, new HttpRequestMessage(HttpMethod.Get, b + "/rest/system/identity"), ct);
+                    if (IsRouterOs())
                     {
                         baseUrl = b;
                         if (r.Status == HttpStatusCode.Unauthorized)
@@ -282,12 +299,23 @@ public static partial class RouterHosts
         try
         {
             using var http = w.Client();
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
-                Convert.ToBase64String(Encoding.UTF8.GetBytes($"{w.User}:{w.Password}")));
-            var probe = await SendAsync(http, new HttpRequestMessage(HttpMethod.Get, w.Https("/api/core/firmware/status")), ct);
+            AuthenticationHeaderValue Basic(string user, string password) =>
+                new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{user}:{password}")));
+            Task<(HttpStatusCode Status, string Body, HttpResponseMessage Resp)> Status() =>
+                SendAsync(http, new HttpRequestMessage(HttpMethod.Get, w.Https("/api/core/firmware/status")), ct);
+
+            // Erst mit leerer Anmeldung erkennen (ohne Kopfzeile leitet OPNsense nur zur Anmeldeseite um), dann Schlüssel senden
+            http.DefaultRequestHeaders.Authorization = Basic("", "");
+            var probe = await Status();
             bool isOpn = probe.Body.Contains("Authentication Failed", StringComparison.OrdinalIgnoreCase) && probe.Body.TrimStart().StartsWith("{")
                          || probe.Status == HttpStatusCode.OK && probe.Body.Contains("product_name");
             if (!isOpn) return;
+            if (w.HasCredentials)
+            {
+                if (!w.MayLogin(w.Https(""))) { w.NoteHttpOnly("OPNsense"); return; }
+                http.DefaultRequestHeaders.Authorization = Basic(w.User, w.Password);
+                probe = await Status();
+            }
             if (probe.Status != HttpStatusCode.OK)
             {
                 w.Note(w.HasCredentials ? L.T("OPNsense: API-Schlüssel abgelehnt") : L.T("OPNsense erkannt – API-Schlüssel (Benutzer) und Secret (Kennwort) eintragen"));

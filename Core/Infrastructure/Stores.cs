@@ -41,8 +41,9 @@ public static class HistoryStore
     /// <summary>Nach Änderungen von einem anderen Gerät neu laden (UI-Thread).</summary>
     internal static void Reload()
     {
-        Replace(History, JsonStore.LoadList<HistoryEntry>("history.json"));
-        Replace(Favorites, JsonStore.LoadList<Favorite>("favorites.json"));
+        // gerade nicht lesbar: den angezeigten Stand behalten
+        if (JsonStore.TryLoadList<HistoryEntry>("history.json", out var history)) Replace(History, history);
+        if (JsonStore.TryLoadList<Favorite>("favorites.json", out var favorites)) Replace(Favorites, favorites);
     }
 
     private static void Replace<T>(ObservableCollection<T> target, List<T> items)

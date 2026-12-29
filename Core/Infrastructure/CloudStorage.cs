@@ -60,6 +60,16 @@ public static class CloudStorage
         }
     }
 
+    /// <summary>
+    /// Selbsttest: Ordner umstellen, ohne Listen neu zu laden, Einstellungen zu ändern oder den echten Speicherort zu suchen.
+    /// Rückgabe: bisheriger Ordner (null = noch nicht ermittelt) zum Zurückstellen.
+    /// </summary>
+    internal static string TestDir(string dir)
+    {
+        if (dir != null) Directory.CreateDirectory(dir);
+        lock (Gate) { var old = _dir; _dir = dir; return old; }
+    }
+
     /// <summary>Daten liegen gerade im Cloud-Ordner.</summary>
     public static bool IsCloud => !SamePath(Dir, Platform.DataDir);
 
@@ -253,8 +263,14 @@ public static class CloudStorage
         return Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
     }
 
-    /// <summary>Kurzer Text zum aktuellen Speicherort für die Einstellungen.</summary>
+    /// <summary>Kurzer Text zum aktuellen Speicherort für die Einstellungen, dazu Hinweise auf beschädigte Dateien.</summary>
     public static string StatusText()
+    {
+        var notice = JsonStore.Notice;
+        return LocationText() + (notice == "" ? "" : "\n" + notice);
+    }
+
+    private static string LocationText()
     {
         var s = AppSettings.Current;
         if (IsUnavailable)
@@ -316,9 +332,11 @@ public static class CloudStorage
             var src = Path.Combine(from, file);
             var dst = Path.Combine(to, file);
             if (!File.Exists(src)) continue;
-            if (!File.Exists(dst)) { File.Copy(src, dst); continue; }
+            EnsureDownloaded(dst);
+            if (!Exists(dst)) { File.Copy(src, dst); continue; }
             try
             {
+                if (!File.Exists(dst)) { JsonStore.Defer(dst, File.ReadAllText(src)); continue; }   // liegt noch in iCloud: später zusammenführen
                 var merged = MergeLists(JsonNode.Parse(File.ReadAllText(dst)) as JsonArray, JsonNode.Parse(File.ReadAllText(src)) as JsonArray,
                     file == "history.json");
                 WriteAllText(dst, merged.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
@@ -330,7 +348,7 @@ public static class CloudStorage
         {
             var src = Path.Combine(from, file);
             var dst = Path.Combine(to, file);
-            try { if (File.Exists(src) && !File.Exists(dst)) File.Copy(src, dst); } catch { }
+            try { if (File.Exists(src) && !Exists(dst)) File.Copy(src, dst); } catch { }
         }
 
         var srcProjects = Path.Combine(from, "projects");
@@ -399,11 +417,15 @@ public static class CloudStorage
 
     /* ------------------------------------------------------------------ Lesen/Schreiben */
 
-    /// <summary>Datei aus dem gemeinsamen Ordner lesen (lädt iCloud-Platzhalter zuerst herunter); null = nicht vorhanden.</summary>
+    /// <summary>
+    /// Datei aus dem gemeinsamen Ordner lesen (lädt iCloud-Platzhalter zuerst herunter); null = nicht vorhanden.
+    /// Ist sie vorhanden, aber noch nicht geladen oder gesperrt: IOException – nie mit „nicht vorhanden“ verwechseln, sonst wird sie überschrieben.
+    /// </summary>
     public static string ReadAllText(string path)
     {
         EnsureDownloaded(path);
-        if (!File.Exists(path)) return null;
+        if (!File.Exists(path))
+            return File.Exists(Placeholder(path)) ? throw new IOException(L.F("{0} wird noch aus der Cloud geladen – bitte kurz warten.", Path.GetFileName(path))) : null;
         for (int i = 0; ; i++)
         {
             try
@@ -422,21 +444,19 @@ public static class CloudStorage
     /// </summary>
     public static void WriteAllText(string path, string text)
     {
-        var dir = Path.GetDirectoryName(path);
-        Directory.CreateDirectory(dir);
-        var tmp = Path.Combine(dir, "." + Path.GetFileName(path) + ".tmp");
-        File.WriteAllText(tmp, text);
-        for (int i = 0; ; i++)
-        {
-            try
-            {
-                File.Move(tmp, path, true);
-                break;
-            }
-            catch (IOException) when (i < 3) { Thread.Sleep(150); }
-        }
+        JsonStore.WriteAtomic(path, text);
         Remember(path);
     }
+
+    /// <summary>Datei beim nächsten <see cref="Refresh"/> als geändert behandeln (neu laden).</summary>
+    internal static void Forget(string path) { lock (Gate) Seen.Remove(path); }
+
+    /// <summary>Vorhanden – auch wenn iCloud die Datei gerade ausgelagert hat.</summary>
+    internal static bool Exists(string path) => File.Exists(path) || File.Exists(Placeholder(path));
+
+    /// <summary>Platzhalter einer von iCloud ausgelagerten Datei.</summary>
+    private static string Placeholder(string path) =>
+        Path.Combine(Path.GetDirectoryName(path) ?? "", "." + Path.GetFileName(path) + ".icloud");
 
     private static void Remember(string path)
     {
@@ -504,8 +524,7 @@ public static class CloudStorage
     internal static void EnsureDownloaded(string path)
     {
         if (!(OperatingSystem.IsMacOS() || OperatingSystem.IsIOS()) || File.Exists(path)) return;
-        var stub = Path.Combine(Path.GetDirectoryName(path) ?? "", "." + Path.GetFileName(path) + ".icloud");
-        if (!File.Exists(stub)) return;
+        if (!File.Exists(Placeholder(path))) return;
         StartDownload(path);
         for (int i = 0; i < 25 && !File.Exists(path); i++) Thread.Sleep(200);
     }

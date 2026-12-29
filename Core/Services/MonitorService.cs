@@ -63,15 +63,24 @@ public static class MonitorService
     public static event EventHandler Updated;
 
     private static CancellationTokenSource _cts;
-    private static readonly HttpClient Http = CreateHttp();
+    private static readonly HttpClient Http = CreateHttp(null);
 
-    private static HttpClient CreateHttp()
+    /// <param name="onCertificate">null = Zertifikate streng prüfen (Normalfall); sonst alles annehmen und Fehler melden</param>
+    private static HttpClient CreateHttp(Action<X509Certificate2, SslPolicyErrors> onCertificate)
     {
+        var ssl = new SslClientAuthenticationOptions();
+        if (onCertificate != null)
+            ssl.RemoteCertificateValidationCallback = (_, c, _, errors) =>
+            {
+                if (errors != SslPolicyErrors.None) onCertificate(c == null ? null : new X509Certificate2(c), errors);
+                return true;
+            };
         var h = new HttpClient(new SocketsHttpHandler
         {
             AllowAutoRedirect = true,
             ConnectTimeout = TimeSpan.FromSeconds(8),
-            SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, _, _, _) => true },
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),   // sonst fiele ein Ablauf während der Verbindung nie auf
+            SslOptions = ssl,
         })
         { Timeout = TimeSpan.FromSeconds(15) };
         h.DefaultRequestHeaders.UserAgent.ParseAdd("Net-Stuff-Monitor/1.0");
@@ -161,7 +170,48 @@ public static class MonitorService
         Updated?.Invoke(null, EventArgs.Empty);
     }
 
-    private static async Task<(bool, double?, string, bool)> RunCheck(MonitorTarget t, CancellationToken ct)
+    /// <summary>
+    /// HTTP-Abruf. Ist das Zertifikat ungültig, wird der Dienst trotzdem abgefragt (er ist ja erreichbar), aber mit Warnung.
+    /// Im eigenen Netz sind selbst signierte Zertifikate normal – dort warnt nur ein abgelaufenes.
+    /// </summary>
+    private static async Task<(bool, double?, string, bool)> CheckHttpAsync(string url, CancellationToken ct)
+    {
+        var sw = Stopwatch.StartNew();
+        string problem = null;
+        bool warn = false;
+        int code;
+        try
+        {
+            using var res = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            code = (int)res.StatusCode;
+        }
+        catch (HttpRequestException ex) when (ex.InnerException is System.Security.Authentication.AuthenticationException)
+        {
+            X509Certificate2 cert = null;
+            var errors = SslPolicyErrors.None;
+            using var lenient = CreateHttp((c, e) => { if (errors == SslPolicyErrors.None) { cert = c; errors = e; } });
+            sw.Restart();
+            using var res = await lenient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            code = (int)res.StatusCode;
+            sw.Stop();
+            if (cert != null && cert.NotAfter < DateTime.Now) (problem, warn) = ($"Zertifikat abgelaufen seit {cert.NotAfter:dd.MM.yyyy}", true);
+            else if (errors != SslPolicyErrors.None)
+            {
+                problem = errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch) ? "Zertifikat passt nicht zum Namen" : "Zertifikat nicht vertrauenswürdig";
+                warn = !await IsLocalAsync(new Uri(url).Host, ct);
+            }
+        }
+        var v = $"HTTP {code} · {sw.ElapsedMilliseconds} ms" + (problem == null ? "" : " · " + problem);
+        return code < 400 ? (true, sw.Elapsed.TotalMilliseconds, v, warn) : (false, null, v, false);
+    }
+
+    private static async Task<bool> IsLocalAsync(string host, CancellationToken ct)
+    {
+        try { return NetUtil.IsPrivate(await NetUtil.ResolveAsync(host, false, ct)); }
+        catch (Exception) when (!ct.IsCancellationRequested) { return false; }
+    }
+
+    internal static async Task<(bool Ok, double? Ms, string Value, bool Warn)> RunCheck(MonitorTarget t, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
         switch (t.Type)
@@ -176,10 +226,7 @@ public static class MonitorService
             case "HTTP":
             {
                 var url = t.Target.Contains("://") ? t.Target : "https://" + t.Target;
-                using var res = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-                int code = (int)res.StatusCode;
-                var v = $"HTTP {code} · {sw.ElapsedMilliseconds} ms";
-                return code < 400 ? (true, sw.Elapsed.TotalMilliseconds, v, false) : (false, null, v, false);
+                return await CheckHttpAsync(url, ct);
             }
             case "DNS":
             {

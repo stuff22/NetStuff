@@ -175,6 +175,8 @@ public partial class MainWindow : FluentWindow
     /* ------------------------------------------------------------------ Tabs */
 
     /// <summary>Öffnet ein Werkzeug (vorhandenen Tab aktivieren oder neuen Tab).</summary>
+    private bool _noticeShown;
+
     public ToolPage Open(string key, object parameter = null, bool newTab = false)
     {
         var item = _items.FirstOrDefault(i => i.Key == key);
@@ -183,6 +185,11 @@ public partial class MainWindow : FluentWindow
         if (tab == null) tab = CreateTab(item);
         Tabs.SelectedItem = tab.TabItem;
         tab.Page.OnNavigatedTo(parameter);
+        if (!_noticeShown && JsonStore.Notice != "")
+        {
+            _noticeShown = true;
+            ShowInfo("⚠ Eine Datei war beschädigt oder nicht lesbar – Details unter Einstellungen.");
+        }
         return tab.Page;
     }
 

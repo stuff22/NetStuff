@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
@@ -20,7 +21,13 @@ public partial class App : Application
             _ => ThemeVariant.Default,
         };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow();
+        {
+            MainView Main() => desktop.MainWindow?.Content as MainView;
+            if (OperatingSystem.IsMacOS()) NativeMenu.SetMenu(this, Infrastructure.MacMenu.BuildAppMenu(Main));
+            var window = new MainWindow();
+            if (OperatingSystem.IsMacOS()) NativeMenu.SetMenu(window, Infrastructure.MacMenu.BuildWindowMenu(window, Main));
+            desktop.MainWindow = window;
+        }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime single)
             single.MainView = new MainView();   // iPhone/iPad
         base.OnFrameworkInitializationCompleted();

@@ -53,6 +53,7 @@
                                 <TextBox x:Name="CommunityBox" Width="160" Watermark="public" />
                             </StackPanel>
                         </WrapPanel>
+                        <CheckBox x:Name="AllowHttpBox" Content="{l:T 'Anmeldung auch unverschlüsselt (http) erlauben'}" />
                         <TextBlock Classes="Status" TextWrapping="Wrap" Text="{l:T 'FRITZ!Box: „Zugriff für Anwendungen zulassen“ aktivieren, Benutzer wie bei der Anmeldung. UniFi: lokales Konto ohne Zwei-Faktor – oder Benutzer leer lassen und einen API-Schlüssel (Network → Integrationen) als Kennwort eintragen. OpenWrt: root + Kennwort (ubus). MikroTik: RouterOS 7 mit aktiviertem www/www-ssl-Dienst. OPNsense: API-Schlüssel als Benutzer, Secret als Kennwort. Andere: SNMP v2c. Das Kennwort wird nur bis zum Beenden der App gemerkt.'}" />
                     </StackPanel>
                 </Expander>

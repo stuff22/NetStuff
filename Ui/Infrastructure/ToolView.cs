@@ -111,16 +111,21 @@ public class ToolView : UserControl
     }
 
     /// <summary>
-    /// Modale Rückfrage (Desktop). <paramref name="cancelText"/> = null → nur ein Knopf (Hinweis).
+    /// Modale Rückfrage – am Desktop als Fenster, auf iPhone/iPad als Blatt in der Hauptansicht. <paramref name="cancelText"/> = null → nur ein Knopf (Hinweis).
     /// <paramref name="danger"/>: roter Warnhinweis und roter Bestätigungsknopf. Standard ist immer „Abbrechen“ (Esc/Enter).
     /// </summary>
     protected Task<bool> ConfirmAsync(string title, string message, string yesText, bool danger = false, string cancelText = "Abbrechen") =>
         ConfirmAsync(this, title, message, yesText, danger, cancelText);
 
-    /// <summary>Wie oben, für Stellen außerhalb einer Werkzeugseite (z. B. Hauptansicht beim Start). iOS: keine Fenster → false.</summary>
+    /// <summary>Wie oben, für Stellen außerhalb einer Werkzeugseite (z. B. Hauptansicht beim Start).</summary>
     public static async Task<bool> ConfirmAsync(Visual anchor, string title, string message, string yesText, bool danger = false, string cancelText = "Abbrechen")
     {
-        if (TopLevel.GetTopLevel(anchor) is not Window owner) return false;
+        if (TopLevel.GetTopLevel(anchor) is not Window owner)
+        {
+            // iOS kennt keine Fenster
+            var main = anchor as MainView ?? anchor.FindAncestorOfType<MainView>();
+            return main != null && await main.ConfirmAsync(title, message, yesText, danger, cancelText);
+        }
         bool result = false;
         var dlg = new Window
         {

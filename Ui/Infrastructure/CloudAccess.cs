@@ -100,8 +100,8 @@ public static class CloudAccess
             L.T("Ordner wählen …"), false, "Nur auf diesem Gerät");
         if (!yes)
         {
-            // iOS hat keine Fenster-Rückfrage – dort nicht festlegen, sondern beim nächsten Start bzw. in den Einstellungen
-            if (top is Window) { s.CloudFolder = ""; s.SaveLocal(); }
+            s.CloudFolder = "";
+            s.SaveLocal();
             return;
         }
         try { await PickAndUseAsync(top); }

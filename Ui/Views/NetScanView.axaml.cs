@@ -36,6 +36,7 @@ public partial class NetScanView : ToolView
         KindBox.ItemsSource = Kinds.Select(k => L.T(k.Label)).ToList();
         KindBox.SelectedIndex = Math.Max(0, Array.FindIndex(Kinds, k => k.Kind.ToString() == cfg.ScanRouterKind));
         RouterAddrBox.Text = cfg.ScanRouter;
+        AllowHttpBox.IsChecked = cfg.ScanRouterAllowHttp;
         RouterUserBox.Text = cfg.ScanRouterUser;
         RouterPassBox.Text = _routerPassword;
         CommunityBox.Text = cfg.ScanSnmpCommunity;
@@ -87,6 +88,7 @@ public partial class NetScanView : ToolView
         cfg.ScanDeviceProbes = ProbeBox.IsChecked == true;
         var kind = Kinds[Math.Max(0, KindBox.SelectedIndex)].Kind;
         cfg.ScanRouterKind = kind.ToString();
+        cfg.ScanRouterAllowHttp = AllowHttpBox.IsChecked == true;
         cfg.ScanRouter = (RouterAddrBox.Text ?? "").Trim();
         cfg.ScanRouterUser = (RouterUserBox.Text ?? "").Trim();
         cfg.ScanSnmpCommunity = (CommunityBox.Text ?? "").Trim();
@@ -102,7 +104,7 @@ public partial class NetScanView : ToolView
         {
             TimeoutMs = (int)(TimeoutBox.Value ?? 700), CheckPorts = PortsBox.IsChecked == true,
             QueryRouter = cfg.ScanQueryRouter, RouterKind = kind, DeviceProbes = cfg.ScanDeviceProbes, Router = router, RouterUser = cfg.ScanRouterUser,
-            RouterPassword = _routerPassword, SnmpCommunity = cfg.ScanSnmpCommunity,
+            RouterPassword = _routerPassword, RouterAllowHttp = cfg.ScanRouterAllowHttp, SnmpCommunity = cfg.ScanSnmpCommunity,
         };
 
         try

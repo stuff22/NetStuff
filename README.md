@@ -63,7 +63,7 @@ dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true 
 
 Startparameter: `NetStuff.exe --page dns --param example.com --run [--lang en] [--dark|--light]`
 Seiten: `dashboard projects history ping trace mtu portscan speed monitor netscan wlan survey lldp dhcp snmp wol subnet dns domaincheck resolver whois mail ssl http cms sitecopy settings`
-Entwickler: `--selftest ergebnis.txt` (Parser-, iPerf3- und SNMP-Tests), `--snapshot bild.png --snapdelay 10` (Fensterbild).
+Entwickler: `--selftest ergebnis.txt` (Parser-, iPerf3- und SNMP-Tests; schneller aufgeteilt auf gleichzeitige Läufe mit `--part 1/4` … `--part 4/4`, auch bei `CoreTests`), `--snapshot bild.png --snapdelay 10` (Fensterbild).
 
 ## Hinweise
 

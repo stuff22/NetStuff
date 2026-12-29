@@ -19,6 +19,10 @@
                     <StackPanel>
                         <TextBlock Text="Internetverbindung" Style="{StaticResource SectionTitle}" />
                         <ItemsControl x:Name="PublicList" ItemTemplate="{StaticResource CheckItemTemplate}" Focusable="False" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <ui:Button x:Name="PublicButton" Content="Öffentliche IP abfragen" Click="Public_Click" Margin="0,0,16,0" />
+                            <CheckBox x:Name="AutoBox" Content="Beim Öffnen automatisch abfragen" Click="Auto_Click" VerticalAlignment="Center" />
+                        </WrapPanel>
                     </StackPanel>
                 </Border>
                 <TextBlock Text="Netzwerkadapter" Style="{StaticResource SectionTitle}" Margin="2,8,0,8" />
