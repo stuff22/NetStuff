@@ -33,20 +33,21 @@ public interface IPacketCapture
     Task<List<(byte[] Frame, double Time)>> CaptureAsync(string filter, int seconds, string reason, Func<Task> onReady, CancellationToken ct);
 }
 
-/// <summary>
-/// Spracherkennung für die Befehlszeile (Windows: SAPI offline; macOS/iOS: Apple Speech).
-/// „Taste drücken und sprechen“ – hört einmal zu und liefert den erkannten Text.
-/// </summary>
+/// <summary>Spracherkennung für die Befehlszeile: Taste drücken und sprechen (Windows: SAPI, macOS/iOS: Apple Speech – immer auf dem Gerät).</summary>
 public interface ISpeechRecognizer
 {
     /// <summary>
-    /// Hört über das Standardmikrofon zu, bis der Satz zu Ende ist oder <paramref name="ct"/> abbricht.
-    /// <paramref name="hints"/> sind bekannte Wörter (Werkzeuge, Zielnamen), die die Erkennung bevorzugt.
-    /// <paramref name="partial"/> meldet Zwischenergebnisse während des Sprechens (nicht auf dem UI-Thread).
-    /// Rückgabe: erkannter Text, oder "" wenn nichts verstanden oder abgebrochen wurde.
+    /// Hört über das Standardmikrofon einem Befehl zu und endet von selbst nach einer Sprechpause.
+    /// Rückgabe: das Gehörte (noch nicht in Befehlstext übersetzt, siehe <see cref="SpeechVocabulary.ToCommand"/>) oder "", wenn nichts verstanden wurde.
     /// </summary>
-    Task<string> ListenAsync(IReadOnlyCollection<string> hints, Action<string> partial, CancellationToken ct);
+    /// <param name="partial">Zwischenergebnisse während des Sprechens, auf einem beliebigen Thread</param>
+    /// <exception cref="SpeechException">Zuhören nicht möglich (kein Mikrofon, keine Berechtigung …), mit verständlichem Text</exception>
+    /// <exception cref="OperationCanceledException">abgebrochen</exception>
+    Task<string> ListenAsync(SpeechVocabulary vocabulary, Action<string> partial, CancellationToken ct);
 }
+
+/// <summary>Zuhören ist nicht möglich; <see cref="Exception.Message"/> ist der (deutsche) Text für die Oberfläche.</summary>
+public sealed class SpeechException(string message, Exception inner = null) : Exception(message, inner);
 
 /// <summary>
 /// Plattformdienste. Die jeweilige App (Windows/WPF, macOS, iOS) setzt beim Start ihre Umsetzungen;
@@ -100,10 +101,8 @@ public static class Platform
     /// <summary>Gerätezustand für den System-Check (iOS). null = nicht verfügbar.</summary>
     public static Func<Services.DeviceHealth> DeviceHealth { get; set; }
 
-    /// <summary>Spracherkennung für die Befehlszeile (Windows: SAPI; macOS/iOS: Apple Speech). null = nicht verfügbar.</summary>
+    /// <summary>Spracherkennung für die Befehlszeile. null = nicht verfügbar.</summary>
     public static ISpeechRecognizer Speech { get; set; }
-
-    public static bool HasSpeech => Speech != null;
 
     /// <summary>
     /// Läuft die App in der App-Sandbox (Mac App Store; iOS immer)? Dort sind Root-Rechte, Paketmitschnitt,

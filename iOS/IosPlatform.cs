@@ -21,6 +21,7 @@ internal static class IosPlatform
         NetStuff.Platform.UrlOpener = Open;
         NetStuff.Platform.PhotoPicker = PickPhoto;
         NetStuff.Platform.DeviceHealth = ReadDeviceHealth;
+        NetStuff.Platform.Speech = new IosSpeechRecognizer();
     }
 
     /// <summary>Gerätezustand für den System-Check – nur öffentliche, ohne Rückfrage lesbare Werte.</summary>

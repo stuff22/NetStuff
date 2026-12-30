@@ -8,8 +8,20 @@
     <!-- Eigenes Fenster statt Überlagerung: Karte und Berichtsvorschau (WebView2) würden eine Überlagerung verdecken -->
     <Border BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" Padding="12">
         <StackPanel>
-            <ui:TextBox x:Name="InputBox" PlaceholderText="z. B. ping fritzbox · zertifikat it-stuff.at · netzwerk scannen" FontSize="15"
-                        TextChanged="InputBox_TextChanged" PreviewKeyDown="InputBox_PreviewKeyDown" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:TextBox x:Name="InputBox" PlaceholderText="z. B. ping fritzbox · zertifikat it-stuff.at · netzwerk scannen" FontSize="15"
+                            TextChanged="InputBox_TextChanged" PreviewKeyDown="InputBox_PreviewKeyDown" />
+                <ui:Button x:Name="MicButton" Grid.Column="1" Margin="8,0,0,0" Width="40" VerticalAlignment="Stretch" Padding="0" Focusable="False"
+                           ToolTip="Befehl sprechen (Strg+Umschalt+K)" AutomationProperties.Name="Befehl sprechen" Click="Mic_Click">
+                    <TextBlock x:Name="MicGlyph" Text="&#xE720;" FontFamily="{StaticResource IconFont}" FontSize="16" />
+                </ui:Button>
+            </Grid>
+            <TextBlock x:Name="SpeechText" Style="{StaticResource Muted}" Margin="6,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                       AutomationProperties.LiveSetting="Polite" />
             <ListBox x:Name="List" Margin="0,8,0,0" MaxHeight="440" BorderThickness="0" Background="Transparent"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseLeftButtonUp="List_Click">
                 <ListBox.ItemTemplate>

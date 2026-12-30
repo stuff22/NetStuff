@@ -1095,6 +1095,44 @@ public static class CoreSelfTest
             return Task.FromResult($"{cases.Length} Befehle richtig verstanden");
         });
 
+        await T("Sprachsteuerung: Gehörtes → Befehl", () =>
+        {
+            var tools = new[] { "ping", "ssl", "wlan", "whois", "portscan", "dns" }.ToDictionary(k => k, k => k);
+            var targets = new List<NamedTarget> { new("Fritzbox", "192.168.178.1", "ping"), new("SRV-DC01", "10.0.0.10", "ssh"), new("Server Büro", "admin@10.0.0.5:2222", "ssh"), new("R&D <Test>", "10.1.1.1", "ping") };
+            var de = new SpeechVocabulary(true, ["ping", "zertifikat", "wlan", "whois", "dns", "port scan"], targets.Select(t => t.Name).Concat(["it-stuff.at", "https://www.shop.example.com/de"]));
+            var en = new SpeechVocabulary(false, ["ping", "certificate", "wifi", "whois"], targets.Select(t => t.Name).Append("it-stuff.at"));
+            var cases = new (SpeechVocabulary V, string Heard, string Expect)[]
+            {
+                (de, "ping Fritzbox", "ping Fritzbox"), (de, "ping S R V D C 0 1", "ping SRV-DC01"), (de, "ping SRV DC 01", "ping SRV-DC01"),
+                (de, "ping zehn punkt null punkt null punkt eins", "ping 10.0.0.1"), (de, "ping eins neun zwei punkt eins sechs acht punkt eins sieben acht punkt eins", "ping 192.168.178.1"),
+                (de, "ping auf hundertzweiundneunzig punkt hundertachtundsechzig punkt null punkt zwo", "ping auf 192.168.0.2"),
+                (de, "ping hundertzweiunddreißig punkt hundertachtundsechzig punkt null punkt eins", "ping 192.168.0.1"),
+                (de, "ping eins drei zwei punkt eins sechs acht punkt null punkt eins", "ping 132.168.0.1"),
+                (de, "zertifikat it stuff punkt A T", "zertifikat it-stuff.at"), (de, "zertifikat it minus stuff punkt at", "zertifikat it-stuff.at"), (de, "ping it stuff", "ping it-stuff.at"),
+                (de, "ping it stuff punkt com", "ping it stuff.com"), (de, "ping O. R. F. punkt A T", "ping orf.at"), (de, "ping Google. Com", "ping google.com"), (de, "weh lahn", "wlan"), (de, "hu is it stuff punkt at", "whois it-stuff.at"),
+                (de, "zertifikat shop punkt example punkt com", "zertifikat https://www.shop.example.com/de"), (de, "ping Server eins", "ping Server eins"), (de, "Stopp.", "Stopp"), (de, "", ""),
+                (de, "punkt", "."), (de, "ping punkt punkt", "ping.."),
+                (en, "ping one ninety two dot one sixty eight dot zero dot one", "ping 192.168.0.1"), (en, "ping one hundred sixty eight dot ten dot oh dot twenty one", "ping 168.10.0.21"),
+                (en, "certificate it dash stuff dot at", "certificate it-stuff.at"), (en, "wi fi", "wifi"),
+            };
+            foreach (var (v, heard, expect) in cases)
+                if (v.ToCommand(heard) != expect) throw new Exception($"„{heard}“ → „{v.ToCommand(heard)}“ statt „{expect}“");
+            // Grammatik: wohlgeformt, jede verwendete Regel vorhanden, Sonderzeichen in Namen unschädlich, auch ohne Namen gültig
+            foreach (var v in new[] { de, en, new SpeechVocabulary(true, ["ping"], []) })
+                foreach (var free in new[] { false, true })
+                {
+                    var x = System.Xml.Linq.XDocument.Parse(v.ToSrgs(free));
+                    var ids = x.Descendants().Where(e => e.Name.LocalName == "rule").Select(e => (string)e.Attribute("id")).ToList();
+                    var missing = x.Descendants().Where(e => e.Name.LocalName == "ruleref").Select(e => (string)e.Attribute("uri")).Where(u => u.StartsWith('#') && !ids.Contains(u[1..])).ToList();
+                    if (missing.Count > 0 || ids.Distinct().Count() != ids.Count) throw new Exception("Regeln: " + string.Join(", ", missing.Concat(ids)));
+                    if (x.Descendants().Any(e => e.Name.LocalName == "one-of" && !e.HasElements)) throw new Exception("leere Auswahl");
+                }
+            if (de.Hints.Count > 100) throw new Exception("zu viele Hinweise");
+            var privacy = CommandLine.Suggest("vpn", new Dictionary<string, string> { ["privacy"] = "VPN & Datenschutz" }, []).FirstOrDefault();
+            if (privacy?.Tool != "privacy") throw new Exception("VPN-Seite nicht in der Befehlszeile");
+            return Task.FromResult($"{cases.Length} Sätze, Grammatik deutsch und englisch gültig");
+        });
+
         await T("Laufwerke: hängendes wird übersprungen", () =>
         {
             using var release = new ManualResetEventSlim();

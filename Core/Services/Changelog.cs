@@ -23,6 +23,12 @@ public static class Changelog
 {
     public static readonly ChangeVersion[] Versions =
     {
+        new("1.3.0", null, "Befehle sprechen",
+            new ChangeEntry("Sprachsteuerung (Strg+Umschalt+K)",
+                "Mikrofonknopf drücken und sagen, was Sie wollen: „ping Fritzbox“, „Netzwerk scannen“, „Zertifikat it-stuff punkt at“ oder eine IP-Adresse wie „zehn punkt null punkt null punkt eins“. Net-Stuff kennt Ihre Favoriten, SSH-Hosts, überwachten Geräte und zuletzt verwendeten Adressen. Der Befehl erscheint zuerst im Eingabefeld und startet erst mit Enter. Die Erkennung läuft vollständig auf Ihrem PC.", On.Windows),
+            new ChangeEntry("Sprachsteuerung",
+                "In der Befehlszeile auf das Mikrofon tippen und sagen, was Sie wollen: „ping Fritzbox“, „Netzwerk scannen“ oder „Zertifikat it-stuff punkt at“. Der Befehl erscheint zuerst im Eingabefeld und startet erst, wenn Sie den Vorschlag antippen. Die Erkennung läuft vollständig auf Ihrem Gerät.", On.Ios)),
+
         new("1.2.0", null, "Befehlszeile und Scan-Vergleich",
             new ChangeEntry("VPN & Datenschutz (System)",
                 "Ein Symbol oben rechts zeigt, ob gerade ein VPN-Tunnel aktiv ist (WireGuard, OpenVPN, Mullvad, NordVPN und viele mehr). Das neue Werkzeug „VPN & Datenschutz“ zeigt auf Knopfdruck, was im Internet von Ihnen sichtbar ist (öffentliche IP, Provider, ungefährer Standort), über welchen Weg Ihre DNS-Anfragen laufen, und prüft auf DNS- und IPv6-Lecks. Externe Dienste werden nur beim Klick auf „Prüfen“ abgefragt."),

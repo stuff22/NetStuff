@@ -31,6 +31,15 @@
     <Compile Include="..\Platform\Windows\PktmonLldpSource.cs" Link="Platform\Windows\PktmonLldpSource.cs" />
   </ItemGroup>
 
+  <!-- Sprachsteuerung: System.Speech gibt es nur unter Windows, daher nur beim Bauen unter Windows (für Tests der Oberfläche) -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <DefineConstants>$(DefineConstants);SAPI</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <PackageReference Include="System.Speech" Version="10.0.16" />
+    <Compile Include="..\Platform\Windows\WindowsSpeechRecognizer.cs" Link="Platform\Windows\WindowsSpeechRecognizer.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="macos\**" />
   </ItemGroup>

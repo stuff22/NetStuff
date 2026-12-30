@@ -1,2 +1,4 @@
 /* Berechtigungstexte (Deutsch) – Grundsprache in Info.plist ist Englisch */
 "NSLocalNetworkUsageDescription" = "Net-Stuff prüft Geräte und Dienste in deinem lokalen Netzwerk (Ping, Netzwerkscanner, Port-Scan, SNMP, Wake-on-LAN) und fragt Router und Geräte nach Name, Modell, Seriennummer und MAC-Adresse (Bonjour/mDNS, UPnP).";
+"NSMicrophoneUsageDescription" = "Net-Stuff hört nur zu, nachdem du den Mikrofonknopf angetippt hast, um einen gesprochenen Befehl wie „ping Router“ zu verstehen. Aufnahmen werden nicht gespeichert.";
+"NSSpeechRecognitionUsageDescription" = "Net-Stuff wandelt deinen gesprochenen Befehl in Text um. Die Erkennung läuft vollständig auf diesem Gerät; nichts geht an Apple oder andere.";

@@ -70,7 +70,15 @@
                 <Border x:Name="CommandCard" Classes="Card" Padding="10" MaxWidth="620" VerticalAlignment="Top" CornerRadius="12"
                         PointerPressed="CommandCard_Pressed">
                     <StackPanel Spacing="6">
-                        <TextBox x:Name="CommandBox" FontSize="16" PlaceholderText="{l:T 'z. B. ping fritzbox · zertifikat it-stuff.at · netzwerk scannen'}" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox x:Name="CommandBox" FontSize="16" PlaceholderText="{l:T 'z. B. ping fritzbox · zertifikat it-stuff.at · netzwerk scannen'}" />
+                            <Button Grid.Column="1" x:Name="MicButton" IsVisible="False" Focusable="False" MinWidth="44" Margin="8,0,0,0" VerticalAlignment="Stretch"
+                                    AutomationProperties.Name="{l:T 'Befehl sprechen'}" Click="Mic_Click">
+                                <PathIcon x:Name="MicIcon" Width="16" Height="18"
+                                          Data="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z" />
+                            </Button>
+                        </Grid>
+                        <TextBlock x:Name="SpeechText" Classes="Status" Margin="6,2" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
                         <ListBox x:Name="CommandList" Background="Transparent" SelectionMode="Single" MaxHeight="420" />
                         <TextBlock x:Name="CommandEmpty" Classes="Status" Margin="6,2" TextWrapping="Wrap" IsVisible="False"
                                    Text="{l:T 'Kein passender Befehl – zuerst das Werkzeug, dann das Ziel nennen.'}" />

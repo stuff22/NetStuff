@@ -423,10 +423,25 @@ public partial class MainWindow : FluentWindow
             OpenCommands();
             return;
         }
+        if (e.Key == Key.K && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            SpeakCommand();
+            return;
+        }
         base.OnPreviewKeyDown(e);
     }
 
     private void Command_Click(object sender, RoutedEventArgs e) => OpenCommands();
+
+    private void Speak_Click(object sender, RoutedEventArgs e) => SpeakCommand();
+
+    /// <summary>Befehlszeile öffnen und gleich zuhören.</summary>
+    private void SpeakCommand()
+    {
+        OpenCommands();
+        _commands?.ToggleListening();
+    }
 
     private void OpenCommands(string text = "")
     {
@@ -537,6 +552,7 @@ public partial class MainWindow : FluentWindow
         if (command != null) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
         {
             OpenCommands(command);
+            if (args.Contains("--listen")) _commands.ToggleListening();   // Test: zusammen mit --wav datei.wav
             if (args.Contains("--run") && Arg("--page") == null) _commands.Choose();   // ersten Vorschlag ausführen
         }));
 

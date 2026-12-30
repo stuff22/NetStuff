@@ -60,6 +60,7 @@ public static class CommandLine
         new("diskusage", Takes.Nothing, false, false, "speicher checker", "speicherplatz", "speicher", "festplatte", "disk usage", "disk"),
         new("exif", Takes.Nothing, false, false, "exif", "foto", "photo"),
         new("syscheck", Takes.Nothing, true, false, "system check", "systemcheck", "system"),
+        new("privacy", Takes.Nothing, true, false, "vpn", "datenschutz", "lecktest", "dns leck", "privacy", "leak test"),
         new("news", Takes.Nothing, false, false, "neues", "changelog", "what's new"),
         new("settings", Takes.Nothing, false, false, "einstellungen", "settings"),
     };
@@ -78,23 +79,23 @@ public static class CommandLine
     /// <summary>Werkzeuge, deren Favoriten eine Host-Adresse enthalten (kein Bereich, kein Ordner).</summary>
     private static readonly HashSet<string> HostTools = Specs.Where(s => s.Takes is Takes.Host or Takes.Url).Select(s => s.Tool).ToHashSet();
 
-    /// <summary>
-    /// Bekannter Wortschatz für die Spracherkennung: Werkzeugnamen, deren Stichwörter und die Zielnamen.
-    /// Die Plattform baut daraus eine Grammatik, damit „ping fritzbox“ oder „netzwerk scannen“ offline
-    /// sicher erkannt werden – ergänzt um freies Diktat für alles andere.
-    /// </summary>
-    public static List<string> Vocabulary(IReadOnlyDictionary<string, string> tools, IReadOnlyList<NamedTarget> targets = null)
+    /// <summary>Stichwörter, die nur in einer Sprache vorkommen – der Erkenner spricht sonst englische Wörter deutsch aus und umgekehrt.</summary>
+    private static readonly HashSet<string> EnglishOnly = new(new[] { "overview", "projects", "reports", "history", "favorites", "reachable", "bandwidth", "connect",
+        "network scanner", "network scan", "network", "wi fi survey", "site survey", "survey", "wake", "subnet calculator", "certificate", "website copier", "copy website",
+        "disk usage", "disk", "photo", "what's new", "settings", "monitoring", "route", "privacy", "leak test" });
+    private static readonly HashSet<string> GermanOnly = new(new[] { "übersicht", "netzwerkkarte", "projekte", "projekt", "berichte", "verlauf", "favoriten", "anpingen",
+        "erreichbar", "bandbreite", "internetgeschwindigkeit", "überwachung", "überwachen", "überwache", "verbinden", "verbinde", "netzwerkscanner", "netzwerkscan", "netzwerk",
+        "wlan ausleuchtung", "ausleuchtung", "aufwecken", "subnetzrechner", "subnetz", "resolver vergleich", "inhaber", "zertifikat", "website kopierer", "website kopieren",
+        "speicher checker", "speicherplatz", "speicher", "festplatte", "foto", "neues", "einstellungen", "datenschutz", "lecktest", "dns leck" });
+
+    /// <summary>Wortschatz für die Sprachsteuerung: Werkzeuge mit Stichwörtern, benannte Ziele und zuletzt verwendete Adressen.</summary>
+    /// <param name="recent">Zuletzt verwendete Ziele – so wird auch „it-stuff.at“ erkannt, ohne dass es ein Favorit ist</param>
+    public static SpeechVocabulary Vocabulary(IReadOnlyDictionary<string, string> tools, IReadOnlyList<NamedTarget> targets, IEnumerable<string> recent = null)
     {
-        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        void Add(string s) { s = (s ?? "").Trim(); if (s.Length >= 2) set.Add(s); }
-        foreach (var s in Specs.Where(s => tools.ContainsKey(s.Tool)))
-        {
-            Add(L.T(tools[s.Tool]));
-            foreach (var w in s.Words) Add(w);
-        }
-        foreach (var w in new[] { "stopp", "stop", "abbrechen", "zum Bericht", "add to report" }) Add(w);
-        foreach (var t in targets ?? []) Add(t.Name);
-        return set.ToList();
+        var other = L.IsGerman ? EnglishOnly : GermanOnly;
+        return new SpeechVocabulary(L.IsGerman,
+            Specs.Where(s => tools.ContainsKey(s.Tool)).SelectMany(s => s.Words.Where(w => !other.Contains(w)).Append(L.T(tools[s.Tool]))),
+            targets.Select(Label).Concat(targets.Select(t => t.Address)).Concat(recent ?? []));
     }
 
     /// <summary>Alle Ziele mit Namen: Favoriten, SSH-Hosts und überwachte Geräte (UI-Thread).</summary>

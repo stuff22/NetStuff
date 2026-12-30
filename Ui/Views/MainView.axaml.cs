@@ -61,6 +61,7 @@ public partial class MainView : UserControl
         if (UiOptions.Command is { } command) AttachedToVisualTree += (_, _) =>
         {
             OpenCommands(command);
+            if (UiOptions.Listen) ToggleListening();
             if (UiOptions.Run && UiOptions.Page == null) DispatcherTimer.RunOnce(RunSelectedCommand, TimeSpan.FromSeconds(1));
         };
         if (UiOptions.Tab is int tab)
