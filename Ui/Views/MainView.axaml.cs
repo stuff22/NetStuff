@@ -157,10 +157,13 @@ public partial class MainView : UserControl
         Split.OpenPaneLength = compact ? Math.Min(280, width * 0.8) : 230;
         MenuButton.IsVisible = compact;
         ProjectLabel.IsVisible = !compact;
-        ProjectBox.Width = compact ? Math.Max(100, Math.Min(200, width - 334)) : 230;
+        ProjectBox.Width = compact ? Math.Clamp(width - 290, 80, 200) : 230;   // 290 = alle übrigen Knöpfe der Leiste
         ReportButton.Content = compact ? L.T("+ Bericht") : L.T("+ Zum Bericht");
         FavButton.Content = compact ? "★" : L.T("★ Favorit");
         VpnLabel.IsVisible = !compact;   // iPhone: nur der Statuspunkt
+        VpnButton.MinWidth = compact ? 36 : 0;
+        // Für beide ist am iPhone kein Platz; Hell/Dunkel gibt es auch in den Einstellungen
+        ThemeButton.IsVisible = !compact;
         ReportButton.MinWidth = FavButton.MinWidth = compact ? 0 : 90;
         Toolbar.Padding = compact ? new Thickness(10, 6, 10, 6) : new Thickness(28, 8, 20, 8);
         Host.Margin = compact ? new Thickness(12, 12, 12, 12) : new Thickness(28, 18, 28, 18);
