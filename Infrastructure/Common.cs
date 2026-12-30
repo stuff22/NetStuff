@@ -85,6 +85,14 @@ public static class Palette
         Color.FromRgb(0x9B, 0xD0, 0x5F), Color.FromRgb(0xFF, 0xA6, 0x57), Color.FromRgb(0x56, 0xC2, 0xE6),
     };
 
+    public static Brush For(Level l) => l switch
+    {
+        Level.Ok => new SolidColorBrush(Ok),
+        Level.Warn => new SolidColorBrush(Warn),
+        Level.Bad => new SolidColorBrush(Bad),
+        _ => Resource("TextFillColorSecondaryBrush", Colors.Gray),
+    };
+
     public static Brush Resource(string key, Color fallback)
     {
         return Application.Current?.TryFindResource(key) as Brush ?? new SolidColorBrush(fallback);

@@ -10,12 +10,12 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="3*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="2*" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="2*" MinHeight="230" />
         </Grid.RowDefinitions>
         <StackPanel>
             <TextBlock Text="Überwachung" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Prüft Hosts und Dienste dauerhaft im Hintergrund (Ping, TCP-Port, HTTP, DNS, TLS-Zertifikat) und meldet Ausfälle per Windows-Benachrichtigung – auch wenn dieser Tab geschlossen ist." Style="{StaticResource PageSubtitle}" />
+            <TextBlock Text="Prüft Hosts und Dienste dauerhaft im Hintergrund (Ping, TCP-Port, HTTP, DNS, TLS-Zertifikat) und meldet Ausfälle per Windows-Benachrichtigung, E-Mail oder Webhook – auch wenn dieser Tab geschlossen ist." Style="{StaticResource PageSubtitle}" />
         </StackPanel>
 
         <Border Grid.Row="1" Style="{StaticResource Card}">
@@ -73,7 +73,7 @@
             <DataGrid x:Name="TargetGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False"
                       SelectionMode="Single" SelectionChanged="TargetGrid_SelectionChanged">
                 <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="Status" Width="120" SortMemberPath="Status">
+                    <DataGridTemplateColumn Header="Status" Width="120" MinWidth="115" SortMemberPath="Status">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal">
@@ -83,35 +83,115 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="140" />
-                    <DataGridTextColumn Header="Typ" Binding="{Binding Type}" Width="60" />
-                    <DataGridTextColumn Header="Ziel" Binding="{Binding Display}" Width="170" />
+                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="140" MinWidth="120" />
+                    <DataGridTextColumn Header="24 Stunden" Binding="{Binding Availability}" Width="95" MinWidth="95" />
+                    <DataGridTextColumn Header="30 Tage" Binding="{Binding AvailabilityMonth}" Width="80" MinWidth="80" />
+                    <DataGridTextColumn Header="Typ" Binding="{Binding Type}" Width="60" MinWidth="60" />
+                    <DataGridTextColumn Header="Ziel" Binding="{Binding Display}" Width="170" MinWidth="150" />
                     <DataGridTextColumn Header="Letztes Ergebnis" Binding="{Binding LastValue}" Width="*" MinWidth="180" />
-                    <DataGridTextColumn Header="Verfügbarkeit" Binding="{Binding Availability}" Width="100" />
-                    <DataGridTextColumn Header="Geprüft" Binding="{Binding LastCheck}" Width="80" />
-                    <DataGridTextColumn Header="Seit" Binding="{Binding Since}" Width="100" />
+                    <DataGridTextColumn Header="Geprüft" Binding="{Binding LastCheck}" Width="85" MinWidth="85" />
+                    <DataGridTextColumn Header="Seit" Binding="{Binding Since}" Width="110" MinWidth="110" />
                 </DataGrid.Columns>
             </DataGrid>
             <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0" Padding="8">
-                <ctl:LineChart x:Name="Chart" MaxPoints="120" />
+                <DockPanel>
+                    <ComboBox x:Name="RangeBox" DockPanel.Dock="Top" Width="150" HorizontalAlignment="Right" ToolTip="Zeitraum" SelectionChanged="RangeBox_SelectionChanged" />
+                    <ctl:LineChart x:Name="Chart" MaxPoints="120" />
+                </DockPanel>
             </Border>
         </Grid>
 
-        <TextBlock Grid.Row="4" Text="Ereignisprotokoll" Style="{StaticResource SectionTitle}" Margin="2,12,0,6" />
-        <DataGrid Grid.Row="5" x:Name="EventGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
-            <DataGrid.Columns>
-                <DataGridTemplateColumn Header="" Width="30">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding Level, Converter={StaticResource LevelToGlyph}}" FontFamily="{StaticResource IconFont}"
-                                       Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}" Margin="0,2,0,0" />
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Zeit" Binding="{Binding TimeText}" Width="130" />
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" />
-                <DataGridTextColumn Header="Ereignis" Binding="{Binding Message}" Width="*" MinWidth="200" />
-            </DataGrid.Columns>
-        </DataGrid>
+        <TabControl Grid.Row="5" x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
+            <TabItem Header="Ereignisprotokoll">
+                <DataGrid x:Name="EventGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="" Width="30">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Level, Converter={StaticResource LevelToGlyph}}" FontFamily="{StaticResource IconFont}"
+                                               Foreground="{Binding Level, Converter={StaticResource LevelToBrush}}" Margin="0,2,0,0" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Zeit" Binding="{Binding TimeText}" Width="130" />
+                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" />
+                        <DataGridTextColumn Header="Ereignis" Binding="{Binding Message}" Width="*" MinWidth="200" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+
+            <TabItem Header="Ausfälle">
+                <DockPanel Margin="0,8,0,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <ui:Button DockPanel.Dock="Right" Content="Als CSV speichern …" Click="Export_Click" />
+                        <TextBlock x:Name="OutageText" Style="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DataGrid x:Name="OutageGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" />
+                            <DataGridTextColumn Header="Beginn" Binding="{Binding StartText}" SortMemberPath="Start" Width="150" />
+                            <DataGridTextColumn Header="Ende" Binding="{Binding EndText}" SortMemberPath="End" Width="260" />
+                            <DataGridTextColumn Header="Dauer" Binding="{Binding DurationText}" SortMemberPath="Duration" Width="130" />
+                            <DataGridTextColumn Header="Ursache" Binding="{Binding Reason}" Width="*" MinWidth="200" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Meldungen und Start">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,12,8">
+                    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+                        <CheckBox x:Name="AutoStartBox" Content="Überwachung beim Start von Net-Stuff beginnen" Click="Option_Click" />
+                        <CheckBox x:Name="TrayBox" Content="Fenster schließen: laufende Überwachung im Infobereich (neben der Uhr) weiterführen" Click="Option_Click" />
+
+                        <CheckBox x:Name="WebhookBox" Content="Meldung an einen Webhook senden" Margin="0,12,0,0" />
+                        <StackPanel Margin="28,0,0,0" IsEnabled="{Binding IsChecked, ElementName=WebhookBox}">
+                            <ui:TextBox x:Name="WebhookUrlBox" PlaceholderText="https://…" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="Microsoft Teams, Slack, Discord und ntfy werden an der Adresse erkannt; alle anderen (Home Assistant, n8n, eigene Skripte) erhalten die Meldung als JSON." />
+                        </StackPanel>
+
+                        <CheckBox x:Name="MailBox" Content="Meldung per E-Mail senden" Margin="0,12,0,0" />
+                        <StackPanel Margin="28,0,0,0" IsEnabled="{Binding IsChecked, ElementName=MailBox}">
+                            <WrapPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Postausgangsserver (SMTP)" Style="{StaticResource Label}" />
+                                    <ui:TextBox x:Name="SmtpHostBox" Width="240" PlaceholderText="smtp.example.com" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Port" Style="{StaticResource Label}" />
+                                    <ui:NumberBox x:Name="SmtpPortBox" Value="587" Minimum="1" Maximum="65535" Width="130" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Benutzername" Style="{StaticResource Label}" />
+                                    <ui:TextBox x:Name="SmtpUserBox" Width="220" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Kennwort" Style="{StaticResource Label}" />
+                                    <PasswordBox x:Name="SmtpPasswordBox" Width="220" Height="34" VerticalContentAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Absender" Style="{StaticResource Label}" />
+                                    <ui:TextBox x:Name="MailFromBox" Width="240" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,8">
+                                    <TextBlock Text="Empfänger (mehrere mit Komma)" Style="{StaticResource Label}" />
+                                    <ui:TextBox x:Name="MailToBox" Width="360" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                       Text="Verschlüsselung: Port 465 mit TLS, sonst STARTTLS. Mit Kennwort sendet Net-Stuff nur verschlüsselt. Das Kennwort liegt geschützt in Ihrem Windows-Konto." />
+                        </StackPanel>
+
+                        <CheckBox x:Name="WarningsBox" Content="Auch Warnungen melden (z. B. Zertifikat läuft bald ab)" Margin="0,12,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <ui:Button Content="Meldungen speichern" Click="SaveAlerts_Click" />
+                            <ui:Button x:Name="TestButton" Content="Testmeldung senden" Margin="8,0,0,0" Click="TestAlerts_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="AlertText" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
     </Grid>
 </infra:ToolPage>

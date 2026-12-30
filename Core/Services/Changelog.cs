@@ -23,7 +23,17 @@ public static class Changelog
 {
     public static readonly ChangeVersion[] Versions =
     {
-        new("1.3.0", null, "Befehle sprechen",
+        new("1.3.0", null, "Überwachung mit Verlauf und Meldungen, Befehle sprechen",
+            new ChangeEntry("Überwachung: Verlauf und Ausfallliste",
+                "Die Überwachung merkt sich jetzt 90 Tage lang Antwortzeiten und Ausfälle – auch über einen Neustart hinweg. Das Diagramm zeigt wahlweise 24 Stunden, 7, 30 oder 90 Tage, der Reiter „Ausfälle“ listet Beginn, Ende, Dauer und Ursache, und alles lässt sich als CSV-Datei für Excel speichern. Zeiten, in denen Net-Stuff nicht überwacht hat, zählen nicht als Ausfall. Der Verlauf bleibt auf diesem Gerät."),
+            new ChangeEntry("Überwachung: Meldung per E-Mail und Webhook",
+                "Im Reiter „Meldungen und Start“ legen Sie fest, wohin Ausfälle gemeldet werden: per E-Mail über Ihren eigenen Mailserver oder an einen Webhook (Microsoft Teams, Slack, Discord, ntfy oder eigene Systeme). Fallen mehrere Geräte gleichzeitig aus, kommt eine gemeinsame Meldung. Ist auch das Internet weg, sendet Net-Stuff die Meldungen nach, sobald die Verbindung wieder steht. Standardmäßig ist beides ausgeschaltet.", On.Desktop),
+            new ChangeEntry("Überwachung: Meldung per E-Mail und Webhook",
+                "Im Reiter „Meldungen und Start“ legen Sie fest, wohin Ausfälle gemeldet werden: per E-Mail über Ihren eigenen Mailserver oder an einen Webhook (Microsoft Teams, Slack, Discord, ntfy oder eigene Systeme). Überwacht und gemeldet wird, solange Net-Stuff im Vordergrund ist. Standardmäßig ist beides ausgeschaltet.", On.Ios),
+            new ChangeEntry("Überwachung läuft im Infobereich weiter",
+                "Läuft die Überwachung, zeigt ein Symbol neben der Uhr mit einem farbigen Punkt, ob alles erreichbar ist. Auf Wunsch läuft die Überwachung weiter, wenn Sie das Fenster schließen, und beginnt beim Start von Net-Stuff von selbst. Beide Häkchen finden Sie im Reiter „Meldungen und Start“.", On.Windows),
+            new ChangeEntry("Überwachung läuft in der Menüleiste weiter",
+                "Läuft die Überwachung, zeigt ein Symbol in der Menüleiste mit einem farbigen Punkt, ob alles erreichbar ist. Auf Wunsch läuft die Überwachung weiter, wenn Sie das Fenster schließen, und beginnt beim Start von Net-Stuff von selbst. Beide Häkchen finden Sie im Reiter „Meldungen und Start“.", On.Mac),
             new ChangeEntry("Sprachsteuerung (Strg+Umschalt+K)",
                 "Mikrofonknopf drücken und sagen, was Sie wollen: „ping Fritzbox“, „Netzwerk scannen“, „Zertifikat it-stuff punkt at“ oder eine IP-Adresse wie „zehn punkt null punkt null punkt eins“. Net-Stuff kennt Ihre Favoriten, SSH-Hosts, überwachten Geräte und zuletzt verwendeten Adressen. Der Befehl erscheint zuerst im Eingabefeld und startet erst mit Enter. Die Erkennung läuft vollständig auf Ihrem PC.", On.Windows),
             new ChangeEntry("Sprachsteuerung",

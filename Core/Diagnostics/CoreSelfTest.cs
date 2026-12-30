@@ -1058,6 +1058,187 @@ public static class CoreSelfTest
             return $"{old.Value} (Warnung) · selbst signiert im eigenen Netz ohne Warnung";
         });
 
+        // Eigener Datenordner und keine echten Benachrichtigungen, solange an Verlauf und Meldungen getestet wird
+        async Task<string> Isolated(Func<Task<string>> f)
+        {
+            var (dir, notifier, collect, retry) = (Platform.DataDir, Platform.Notifier, MonitorAlerts.Collect, MonitorAlerts.Retry);
+            var temp = Path.Combine(Path.GetTempPath(), "netstuff-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temp);
+            _ = MonitorService.Events;   // vorher laden, damit die Liste nicht aus dem Testordner kommt
+            (Platform.DataDir, Platform.Notifier) = (temp, null);
+            (MonitorAlerts.Collect, MonitorAlerts.Retry) = (TimeSpan.FromMilliseconds(150), [TimeSpan.FromMilliseconds(100)]);
+            MonitorHistory.Reset();
+            MonitorAlerts.Reset();
+            try { return await f(); }
+            finally
+            {
+                (Platform.DataDir, Platform.Notifier, MonitorAlerts.Collect, MonitorAlerts.Retry) = (dir, notifier, collect, retry);
+                MonitorHistory.Reset();
+                MonitorAlerts.Reset();
+                try { Directory.Delete(temp, true); } catch { }
+            }
+        }
+
+        await T("Überwachung: Verlauf", () => Isolated(() =>
+        {
+            static void Is(object actual, object expected, string what) { if (!Equals(actual, expected)) throw new Exception($"{what}: {actual} statt {expected}"); }
+            var start = new DateTime(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc);
+            var t = new MonitorTarget { Name = "=cmd()", Type = "Ping", Target = "10.0.0.1", Threshold = 3 };
+            // 3 Stunden, eine Prüfung je Minute; Ausfall 11:00–11:09, dazu ein einzelner Fehler (kein Ausfall)
+            for (int i = 0; i < 180; i++)
+            {
+                bool ok = i is < 60 or >= 70 && i != 100;
+                MonitorService.Record(t, ok, ok ? 10 + i / 60 : null, ok ? "ok" : "Zeitüberschreitung", false, start.AddMinutes(i).ToLocalTime());
+            }
+            var now = start.AddMinutes(180);
+            var r = MonitorHistory.For(t);
+            Is(r.Hours.Count, 3, "Stunden");
+            Is(r.Outages.Count, 1, "Ausfälle");
+            Is(r.Outages[0].Start, start.AddMinutes(60), "Beginn = erster Fehler");
+            Is(r.Outages[0].Duration, TimeSpan.FromMinutes(10), "Dauer");
+            Is(Math.Round(r.Availability(TimeSpan.FromHours(24), now) ?? 0, 3), Math.Round(100.0 * 169 / 180, 3), "Verfügbarkeit");
+            var series = r.Series(TimeSpan.FromHours(24), 24, now.AddMinutes(-1));
+            Is(series[^1], 12.0, "Mittel der letzten Stunde");
+            if (series[0] is not double.NaN) throw new Exception("nicht überwachte Zeit zählt als Ausfall");
+
+            // Neustart: gespeichert, laufender Ausfall mit unbekanntem Ende
+            for (int i = 0; i < 5; i++) MonitorService.Record(t, false, null, "weg", false, now.AddMinutes(i).ToLocalTime());
+            MonitorHistory.Flush([new MonitorEvent { Name = "x", Message = "y", Level = Level.Bad }]);
+            MonitorHistory.Reset();
+            var again = MonitorHistory.For(new MonitorTarget { Name = "umbenannt", Type = "Ping", Target = "10.0.0.1" });
+            Is(again.Outages.Count, 2, "Ausfälle nach Neustart");
+            Is(again.Outages[1].Cut, true, "abgeschnitten");
+            Is(again.Outages[1].Duration, TimeSpan.FromMinutes(4), "bekannte Dauer");
+            Is(MonitorHistory.LoadEvents().Single().Level, Level.Bad, "Ereignisse");
+            Is(MonitorHistory.For(new MonitorTarget { Type = "Ping", Target = "10.0.0.2" }).Hours.Count, 0, "anderes Ziel");
+            if (MonitorHistory.ToCsv([t]).Split('\n').Any(l => l.StartsWith('='))) throw new Exception("Formel in der CSV-Datei");
+
+            MonitorHistory.Add(t, true, 1, now.AddDays(MonitorHistory.KeepDays + 1));
+            Is(again.Hours.Count, 1, "Aufräumen nach 90 Tagen");
+            Is(MonitorHistory.Percent(99.999), MonitorHistory.Percent(99.99), "99,999 % ist nicht 100 %");
+            return Task.FromResult("Ausfälle, Verfügbarkeit, Neustart, Aufräumen");
+        }));
+
+        await T("Überwachung: Webhook", () => Isolated(async () =>
+        {
+            var bodies = new List<string>();
+            var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            l.Start();
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    System.Net.Sockets.TcpClient c;
+                    try { c = await l.AcceptTcpClientAsync(); } catch { return; }
+                    using (c)
+                    {
+                        var s = c.GetStream();
+                        var data = new List<byte>();
+                        var buf = new byte[8192];
+                        int head = -1, len = 0;
+                        while (head < 0 || data.Count < head + len)
+                        {
+                            int n = await s.ReadAsync(buf);
+                            if (n == 0) break;
+                            data.AddRange(buf.AsSpan(0, n));
+                            if (head >= 0) continue;
+                            var text = Encoding.ASCII.GetString(data.ToArray());
+                            int end = text.IndexOf("\r\n\r\n");
+                            if (end < 0) continue;
+                            head = end + 4;
+                            len = int.Parse(System.Text.RegularExpressions.Regex.Match(text, @"Content-Length: (\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Groups[1].Value);
+                        }
+                        lock (bodies) bodies.Add(Encoding.UTF8.GetString(data.ToArray(), head, len));
+                        // die ersten zwei Versuche scheitern wie bei einer Störung
+                        var status = bodies.Count <= 2 ? "503 Service Unavailable" : "200 OK";
+                        await s.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                    }
+                }
+            });
+            try
+            {
+                MonitorAlerts.Save(new AlertSettings { WebhookOn = true, WebhookUrl = $"http://127.0.0.1:{((System.Net.IPEndPoint)l.LocalEndpoint).Port}/hook", Warnings = false });
+                MonitorAlerts.Enqueue(new(DateTime.Now.AddHours(-25), AlertKind.Down, "zu alt", "", ""));
+                MonitorAlerts.Enqueue(new(DateTime.Now, AlertKind.Down, "Büro", "10.0.0.1", "weg"));
+                MonitorAlerts.Enqueue(new(DateTime.Now, AlertKind.Down, "Lager", "10.0.0.2", "weg"));
+                MonitorAlerts.Enqueue(new(DateTime.Now, AlertKind.Warning, "abgewählt", "", ""));
+                for (int i = 0; i < 100 && MonitorAlerts.Pending > 0; i++) await Task.Delay(50);
+                if (MonitorAlerts.Pending > 0 || bodies.Count != 3) throw new Exception($"{bodies.Count} Versuche, {MonitorAlerts.Pending} offen");
+                using var doc = System.Text.Json.JsonDocument.Parse(bodies[^1]);
+                var names = string.Join(",", doc.RootElement.GetProperty("events").EnumerateArray().Select(e => e.GetProperty("name").GetString()));
+                if (names != "Büro,Lager") throw new Exception("gesendet: " + names);
+            }
+            finally { l.Stop(); }
+
+            AlertMessage[] one = [new(DateTime.Now, AlertKind.Down, "<!channel> @everyone", "10.0.0.1", "weg")];
+            async Task<string> For(string url) => await MonitorAlerts.WebhookContent(new Uri(url), one).ReadAsStringAsync();
+            if (!(await For("https://discord.com/api/webhooks/1/x")).Contains("\"parse\":[]")) throw new Exception("Discord: Erwähnungen erlaubt");
+            if ((await For("https://hooks.slack.com/services/x")).Contains("<!channel>")) throw new Exception("Slack: Erwähnung nicht entschärft");
+            if (!(await For("https://firma.webhook.office.com/x")).Contains("AdaptiveCard")) throw new Exception("Teams-Format");
+            if ((await For("https://ntfy.sh/x")).StartsWith('{')) throw new Exception("ntfy-Format");
+            if (!(await For("https://evil-discord.com/x")).Contains("Net-Stuff")) throw new Exception("fremde Adresse als Discord erkannt");
+            return "gebündelt, nach zwei Fehlversuchen zugestellt, 5 Formate";
+        }));
+
+        await T("Überwachung: E-Mail", () => Isolated(async () =>
+        {
+            var log = new StringBuilder();
+            var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            l.Start();
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    System.Net.Sockets.TcpClient c;
+                    try { c = await l.AcceptTcpClientAsync(); } catch { return; }
+                    try
+                    {
+                        using (c)
+                        {
+                            using var r = new StreamReader(c.GetStream(), Encoding.UTF8);
+                            using var w = new StreamWriter(c.GetStream(), new UTF8Encoding(false)) { NewLine = "\r\n", AutoFlush = true };
+                            await w.WriteLineAsync("220 test ESMTP");
+                            bool data = false;
+                            while (await r.ReadLineAsync() is { } line)
+                            {
+                                lock (log) log.AppendLine(line);
+                                if (data) { if (line == ".") { data = false; await w.WriteLineAsync("250 ok"); } continue; }
+                                var cmd = line.Split(' ')[0].ToUpperInvariant();
+                                if (cmd == "EHLO") { await w.WriteLineAsync("250-test"); await w.WriteLineAsync("250 AUTH PLAIN LOGIN"); }
+                                else if (cmd == "DATA") { data = true; await w.WriteLineAsync("354 go"); }
+                                else if (cmd == "QUIT") { await w.WriteLineAsync("221 bye"); break; }
+                                else await w.WriteLineAsync("250 ok");
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            });
+            try
+            {
+                var s = new AlertSettings { MailOn = true, SmtpHost = "127.0.0.1", SmtpPort = ((System.Net.IPEndPoint)l.LocalEndpoint).Port, MailFrom = "a@example.com", MailTo = "b@example.com, c@example.com" };
+                if (MonitorAlerts.Problem(s) is { } p) throw new Exception(p);
+                var sent = await MonitorAlerts.TestAsync(s);
+                if (sent.Count != 1 || !sent[0].Ok) throw new Exception(string.Join(" ", sent));
+                var text = log.ToString();
+                if (!text.Contains("RCPT TO:<b@example.com>") || !text.Contains("RCPT TO:<c@example.com>") || !text.Contains("Auto-Submitted: auto-generated")) throw new Exception("Nachricht unvollständig: " + text);
+
+                // Ohne Verschlüsselung darf das Kennwort das Gerät nicht verlassen
+                log.Clear();
+                (s.SmtpUser, s.SmtpPassword) = ("a@example.com", "geheim-123");
+                var plain = await MonitorAlerts.TestAsync(s);
+                if (plain[0].Ok || log.ToString().Contains("AUTH")) throw new Exception("Anmeldung ohne Verschlüsselung");
+
+                MonitorAlerts.Save(s);
+                if (Directory.EnumerateFiles(Platform.DataDir, "*", SearchOption.AllDirectories).Any(f => File.ReadAllText(f).Contains("geheim-123"))) throw new Exception("Kennwort im Klartext gespeichert");
+                MonitorAlerts.Reset();
+                if (MonitorAlerts.Settings.SmtpPassword != (MonitorAlerts.CanKeepPassword ? "geheim-123" : "")) throw new Exception("Kennwort nach Neustart");
+                if (MonitorAlerts.Problem(new AlertSettings { MailOn = true, SmtpHost = "x", MailFrom = "a@example.com", MailTo = "niemand" }) == null) throw new Exception("ungültiger Empfänger");
+                return "zwei Empfänger, kein Kennwort im Klartext";
+            }
+            finally { l.Stop(); }
+        }));
+
         await T("Befehlszeile", () =>
         {
             var tools = new[] { "dashboard", "ping", "trace", "portscan", "speed", "monitor", "ssh", "netscan", "wlan", "survey", "dns", "domaincheck", "whois", "mail", "ssl", "http", "cms", "syscheck", "settings" }

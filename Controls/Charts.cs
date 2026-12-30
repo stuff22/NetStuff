@@ -30,7 +30,7 @@ internal static class ChartText
     }
 }
 
-/// <summary>Einfaches Liniendiagramm für Zeitreihen (null = Paketverlust).</summary>
+/// <summary>Einfaches Liniendiagramm für Zeitreihen (null = Paketverlust, NaN = nicht gemessen).</summary>
 public class LineChart : FrameworkElement
 {
     public class Series
@@ -45,6 +45,9 @@ public class LineChart : FrameworkElement
     public string Unit { get; set; } = "ms";
     /// <summary>Lücken (null) als Paketverlust markieren.</summary>
     public bool ShowLoss { get; set; } = true;
+    /// <summary>Beschriftung der Zeitachse links und rechts (leer = keine).</summary>
+    public string FromLabel { get; set; } = "";
+    public string ToLabel { get; set; } = "";
 
     public LineChart()
     {
@@ -86,6 +89,7 @@ public class LineChart : FrameworkElement
             var pts = s.Values.Skip(Math.Max(0, s.Values.Count - MaxPoints)).ToList();
             double offset = (MaxPoints - pts.Count) * step;
             var pen = new Pen(new SolidColorBrush(s.Color), 1.8) { LineJoin = PenLineJoin.Round };
+            bool Has(int i) => i >= 0 && i < pts.Count && pts[i] is { } n && !double.IsNaN(n);
             var geo = new StreamGeometry();
             using (var ctx = geo.Open())
             {
@@ -93,6 +97,10 @@ public class LineChart : FrameworkElement
                 for (int i = 0; i < pts.Count; i++)
                 {
                     double x = left + offset + i * step;
+                    if (pts[i] is double.NaN) { open = false; continue; }
+                    // ein einzelner Wert zwischen Lücken wäre als Linie unsichtbar
+                    if (pts[i] is { } single && !Has(i - 1) && !Has(i + 1))
+                        dc.DrawEllipse(pen.Brush, null, new Point(x, top + ph - ph * Math.Min(single, yMax) / yMax), 2.5, 2.5);
                     if (pts[i] is double v)
                     {
                         var p = new Point(x, top + ph - ph * Math.Min(v, yMax) / yMax);
@@ -109,6 +117,10 @@ public class LineChart : FrameworkElement
             geo.Freeze();
             dc.DrawGeometry(null, pen, geo);
         }
+
+        dc.DrawText(ChartText.Make(this, FromLabel, 11, axis), new Point(left, top + ph + 4));
+        var to = ChartText.Make(this, ToLabel, 11, axis);
+        dc.DrawText(to, new Point(left + pw - to.Width, top + ph + 4));
 
         // Legende
         double lx = left;

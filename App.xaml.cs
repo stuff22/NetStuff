@@ -51,10 +51,14 @@ public partial class App : Application
             try { File.AppendAllText(Path.Combine(DataDir, "error.log"), $"{DateTime.Now:s} FATAL {a.ExceptionObject}\n\n"); } catch { }
         };
 
-        MainWindow = new MainWindow();
+        if (!Headless && Arg("--page") == null && Infrastructure.TrayInstance.ShowExisting()) { Environment.Exit(0); return; }
+
+        var window = new MainWindow();
+        MainWindow = window;
+        SessionEnding += (_, _) => window.Leave();   // Abmelden und Herunterfahren nicht durch Verstecken aufhalten
         // Nach dem Schließen sofort beenden: verhindert Abstürze beim Aufräumen der WPF-Fensterhandles
         // (alle Daten werden bereits beim Ändern gespeichert).
-        MainWindow.Closed += (_, _) => Environment.Exit(0);
+        MainWindow.Closed += (_, _) => { window.Leave(); Environment.Exit(0); };
         MainWindow.Show();
     }
 

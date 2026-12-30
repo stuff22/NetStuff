@@ -27,9 +27,13 @@ public partial class App : Application
             var window = new MainWindow();
             if (OperatingSystem.IsMacOS()) NativeMenu.SetMenu(window, Infrastructure.MacMenu.BuildWindowMenu(window, Main));
             desktop.MainWindow = window;
+            _tray = new Infrastructure.DesktopTray(desktop, window);
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime single)
             single.MainView = new MainView();   // iPhone/iPad
         base.OnFrameworkInitializationCompleted();
+        Avalonia.Threading.Dispatcher.UIThread.Post(Services.MonitorService.AutoStart);
     }
+
+    private Infrastructure.DesktopTray _tray;
 }

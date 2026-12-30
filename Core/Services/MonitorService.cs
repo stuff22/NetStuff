@@ -12,7 +12,7 @@ namespace NetStuff.Services;
 
 public class MonitorTarget : Bindable
 {
-    private string _status = "Unbekannt", _lastValue = "", _lastCheck = "", _since = "";
+    private string _status = L.T("Unbekannt"), _lastValue = "", _lastCheck = "", _since = "";
     private Level _level = Level.Info;
 
     public string Name { get; set; }
@@ -31,10 +31,15 @@ public class MonitorTarget : Bindable
     [JsonIgnore] public int Checks { get; set; }
     [JsonIgnore] public int Successes { get; set; }
     [JsonIgnore] public int Fails { get; set; }
+    /// <summary>Warnung wurde schon gemeldet (ein einzelner Fehlversuch dazwischen soll sie nicht wiederholen).</summary>
+    [JsonIgnore] internal bool Warned { get; set; }
     [JsonIgnore] public DateTime NextRun { get; set; }
     [JsonIgnore] public bool Running { get; set; }
     [JsonIgnore] public List<double?> History { get; } = new();
-    [JsonIgnore] public string Availability => Checks == 0 ? "–" : $"{100.0 * Successes / Checks:0.##} %";
+    [JsonIgnore] internal DateTime FirstFail { get; set; }
+    /// <summary>Verfügbarkeit der letzten 24 Stunden bzw. 30 Tage aus dem dauerhaften Verlauf.</summary>
+    [JsonIgnore] public string Availability => MonitorHistory.Percent(MonitorHistory.For(this).Availability(TimeSpan.FromHours(24), DateTime.UtcNow));
+    [JsonIgnore] public string AvailabilityMonth => MonitorHistory.Percent(MonitorHistory.For(this).Availability(TimeSpan.FromDays(30), DateTime.UtcNow));
     [JsonIgnore] public string Display => Type switch
     {
         "TCP" => $"{Target}:{Port}",
@@ -42,13 +47,13 @@ public class MonitorTarget : Bindable
         _ => Target,
     };
 
-    public void Touch() { Raise(nameof(Availability)); }
+    public void Touch() { Raise(nameof(Availability)); Raise(nameof(AvailabilityMonth)); }
 }
 
 public class MonitorEvent
 {
     public DateTime Time { get; init; } = DateTime.Now;
-    public string TimeText => Time.ToString("dd.MM. HH:mm:ss");
+    [JsonIgnore] public string TimeText => Time.ToString("dd.MM. HH:mm:ss");
     public string Name { get; init; }
     public string Message { get; init; }
     public Level Level { get; init; }
@@ -58,7 +63,7 @@ public class MonitorEvent
 public static class MonitorService
 {
     public static ObservableCollection<MonitorTarget> Targets { get; } = new(JsonStore.LoadList<MonitorTarget>("monitors.json"));
-    public static ObservableCollection<MonitorEvent> Events { get; } = new();
+    public static ObservableCollection<MonitorEvent> Events { get; } = new(MonitorHistory.LoadEvents());
     public static bool IsRunning { get; private set; }
     public static event EventHandler Updated;
 
@@ -87,6 +92,11 @@ public static class MonitorService
         return h;
     }
 
+    static MonitorService() => MonitorAlerts.Notice += (text, level) => { AddEvent(L.T("Meldungen"), text, level); Updated?.Invoke(null, EventArgs.Empty); };
+
+    /// <summary>Verlauf sofort sichern (vor dem Beenden).</summary>
+    public static void Flush() => MonitorHistory.Flush(Events);
+
     public static void Save() => JsonStore.SaveList("monitors.json", Targets);
 
     public static async void Start()
@@ -96,19 +106,43 @@ public static class MonitorService
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         AddEvent("Überwachung", L.T("Überwachung gestartet"), Level.Info);
+        // Sonst fiele erst beim ersten Ausfall auf, dass keine Meldung hinausgehen kann (z. B. Kennwort nach Neustart nicht gespeichert)
+        if (MonitorAlerts.Problem(MonitorAlerts.Settings) is { } problem) AddEvent(L.T("Meldungen"), L.T(problem), Level.Warn);
         foreach (var t in Targets) t.NextRun = DateTime.Now;
         while (!ct.IsCancellationRequested)
         {
             foreach (var t in Targets.Where(t => t.Enabled && !t.Running && t.NextRun <= DateTime.Now).ToList())
                 _ = CheckAsync(t, ct);
+            MonitorHistory.FlushIfDue(Events);
             try { await Task.Delay(1000, ct); } catch { break; }
         }
         IsRunning = false;
         AddEvent("Überwachung", L.T("Überwachung gestoppt"), Level.Info);
+        // Der Zustand ist ab jetzt unbekannt; beim nächsten Start wird ein Ausfall neu erkannt und gemeldet
+        MonitorHistory.Stopped();
+        foreach (var t in Targets) { t.Fails = 0; t.Level = Level.Info; t.Status = L.T("Unbekannt"); }
+        Flush();
         Updated?.Invoke(null, EventArgs.Empty);
     }
 
     public static void Stop() => _cts?.Cancel();
+
+    /// <summary>Beim Programmstart: Überwachung beginnen, wenn so eingestellt.</summary>
+    public static void AutoStart()
+    {
+        if (AppSettings.Current.MonitorAutoStart && Targets.Count > 0) Start();
+    }
+
+    /// <summary>Gesamtzustand für das Symbol im Infobereich: schlechtester Zustand aller Ziele, Info = läuft nicht oder noch kein Ergebnis.</summary>
+    public static Level Overall =>
+        !IsRunning ? Level.Info
+        : Targets.Any(t => t.Level == Level.Bad) ? Level.Bad
+        : Targets.Any(t => t.Level == Level.Warn) ? Level.Warn
+        : Targets.Any(t => t.Level == Level.Ok) ? Level.Ok : Level.Info;
+
+    public static string Summary => IsRunning
+        ? L.F("Läuft · {0} Ziele · {1} gestört", Targets.Count, Targets.Count(t => t.Level == Level.Bad))
+        : L.F("Gestoppt · {0} Ziele", Targets.Count);
 
     private static async Task CheckAsync(MonitorTarget t, CancellationToken ct)
     {
@@ -119,43 +153,59 @@ public static class MonitorService
         catch (Exception ex) { r = (false, null, NetUtil.ErrorText(ex), false); }
         if (ct.IsCancellationRequested) { t.Running = false; return; }
 
+        Record(t, r.ok, r.ms, r.value, r.warn, DateTime.Now);
+        t.Running = false;
+        Updated?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>Ergebnis einer Prüfung verbuchen: Status, Verlauf, Benachrichtigung und Meldungen.</summary>
+    internal static void Record(MonitorTarget t, bool ok, double? ms, string value, bool warn, DateTime now)
+    {
+        var utc = now.ToUniversalTime();
+        MonitorHistory.Add(t, ok, ms, utc);
         t.Checks++;
-        t.LastCheck = DateTime.Now.ToString("HH:mm:ss");
-        t.LastValue = L.T(r.value);
-        t.History.Add(r.ok ? r.ms : null);
+        t.LastCheck = now.ToString("HH:mm:ss");
+        t.LastValue = L.T(value);
+        t.History.Add(ok ? ms : null);
         if (t.History.Count > 500) t.History.RemoveRange(0, 100);
 
-        if (r.ok)
+        if (ok)
         {
             t.Successes++;
             var wasDown = t.Level == Level.Bad;
             t.Fails = 0;
-            var newLevel = r.warn ? Level.Warn : Level.Ok;
-            if (t.Level != newLevel)
+            var newLevel = warn ? Level.Warn : Level.Ok;
+            if (t.Level != newLevel || warn != t.Warned)
             {
-                t.Since = DateTime.Now.ToString("dd.MM. HH:mm");
+                t.Since = now.ToString("dd.MM. HH:mm");
                 if (wasDown)
                 {
-                    AddEvent(t.Name, L.F("wieder erreichbar ({0})", t.LastValue), Level.Ok);
+                    var lasted = MonitorHistory.Up(t, utc);
+                    AddEvent(t.Name, lasted is { } d ? L.F("wieder erreichbar nach {0} ({1})", MonitorHistory.Format(d), t.LastValue) : L.F("wieder erreichbar ({0})", t.LastValue), Level.Ok);
+                    MonitorAlerts.Enqueue(new(now, AlertKind.Up, t.Name, t.Display, (lasted is { } x ? L.F("Ausfall dauerte {0}", MonitorHistory.Format(x)) + " · " : "") + t.LastValue));
                     Notifier.Show(L.F("✓ {0} wieder erreichbar", t.Name), t.Display + " · " + t.LastValue);
                 }
-                else if (newLevel == Level.Warn)
+                else if (warn && !t.Warned)
                 {
+                    MonitorAlerts.Enqueue(new(now, AlertKind.Warning, t.Name, t.Display, t.LastValue));
                     AddEvent(t.Name, L.F("Warnung: {0}", t.LastValue), Level.Warn);
                     Notifier.Show(L.F("⚠ {0}", t.Name), t.LastValue);
                 }
             }
             t.Level = newLevel;
-            t.Status = L.T(r.warn ? "Warnung" : "Online");
+            t.Warned = warn;
+            t.Status = L.T(warn ? "Warnung" : "Online");
         }
         else
         {
-            t.Fails++;
+            if (t.Fails++ == 0) t.FirstFail = utc;
             if (t.Fails >= Math.Max(1, t.Threshold) && t.Level != Level.Bad)
             {
                 t.Level = Level.Bad;
                 t.Status = L.T("Offline");
-                t.Since = DateTime.Now.ToString("dd.MM. HH:mm");
+                t.Since = t.FirstFail.ToLocalTime().ToString("dd.MM. HH:mm");
+                MonitorHistory.Down(t, t.FirstFail, t.LastValue, utc);
+                MonitorAlerts.Enqueue(new(now, AlertKind.Down, t.Name, t.Display, t.LastValue));
                 AddEvent(t.Name, L.F("AUSFALL: {0}", t.LastValue), Level.Bad);
                 Notifier.Show(L.F("✗ {0} ist nicht erreichbar", t.Name), t.Display + " · " + t.LastValue);
             }
@@ -166,8 +216,6 @@ public static class MonitorService
             }
         }
         t.Touch();
-        t.Running = false;
-        Updated?.Invoke(null, EventArgs.Empty);
     }
 
     /// <summary>
@@ -262,6 +310,7 @@ public static class MonitorService
     private static void AddEvent(string name, string message, Level level)
     {
         Events.Insert(0, new MonitorEvent { Name = name, Message = message, Level = level });
+        MonitorHistory.Soon();
         while (Events.Count > 500) Events.RemoveAt(Events.Count - 1);
     }
 }

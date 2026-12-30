@@ -36,7 +36,7 @@ public partial class SettingsView : ToolView
         AboutText.Text = L.F("Version {0}", version) + "  ·  " + System.Runtime.InteropServices.RuntimeInformation.OSDescription + "\n"
                          + L.T("Das Schweizer Taschenmesser für Netzwerktechniker.") + "\n"
                          + ExternalServices.Text + "\n"
-                         + L.T("Bibliotheken: Avalonia, DnsClient.NET, SharpSnmpLib, MetadataExtractor, SSH.NET.");
+                         + L.T("Bibliotheken: Avalonia, DnsClient.NET, SharpSnmpLib, MetadataExtractor, SSH.NET, MailKit.");
 
         LangBox.SelectionChanged += (_, _) => Changed();
         ThemeBox.SelectionChanged += (_, _) => { Changed(); ApplyTheme(); };

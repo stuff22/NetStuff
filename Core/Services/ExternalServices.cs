@@ -23,12 +23,13 @@ public static class ExternalServices
         ("rund 40 DNS-Blacklists (Spamhaus, SpamCop, Barracuda, UCEPROTECT, Mailspike, NiX Spam, SURBL, URIBL, Nordspam …)", "Blacklist-Check – sendet die geprüften IP-Adressen und Domains als DNS-Abfrage"),
         ("Team Cymru (DNS)", "Provider/AS einer IP-Adresse (Blacklist-Check)"),
         ("time.windows.com, time.apple.com, pool.ntp.org", "Uhrzeitvergleich (System-Check)"),
+        ("Ihr Mailserver bzw. Ihr Webhook (Teams, Slack, Discord, ntfy …)", "nur wenn Sie Meldungen der Überwachung einschalten: Name, Adresse und Fehlertext des betroffenen Ziels sowie der Name dieses Geräts"),
         ("speedtest.wtnet.de, ping.online.net, iperf3.moji.fr, iperf.par2.as49434.net", "öffentliche iPerf3-Server, nur wenn ausgewählt"),
     };
 
     /// <summary>Mehrzeiliger Text: ein Dienst je Zeile, dazu der Hinweis auf selbst eingegebene Ziele.</summary>
     public static string Text =>
         L.T("Verwendete Dienste (nur, wenn das jeweilige Werkzeug benutzt wird):") + "\n"
-        + string.Concat(Fixed.Select(s => "• " + s.Name + " – " + L.T(s.Use) + "\n"))
+        + string.Concat(Fixed.Select(s => "• " + L.T(s.Name) + " – " + L.T(s.Use) + "\n"))
         + L.T("Dazu die Ziele, die Sie selbst eingeben (Hosts, Websites, SSH-Server, Geräte im eigenen Netz). Cloud-Speicher nutzt nur den Ordner Ihres eigenen Cloud-Laufwerks (iCloud Drive, OneDrive …). Keine eigenen Server, kein Tracking, keine Update-Prüfung.");
 }
