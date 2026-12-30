@@ -1,0 +1,50 @@
+<infra:ToolPage x:Class="NetStuff.Pages.PrivacyPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                xmlns:infra="clr-namespace:NetStuff.Infrastructure">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="VPN &amp; Datenschutz" Style="{StaticResource PageTitle}" />
+                <ui:Button x:Name="CheckButton" Content="Prüfen" Click="Check_Click" VerticalAlignment="Center" Margin="20,4,0,0">
+                    <ui:Button.Icon><ui:SymbolIcon Symbol="ShieldTask24" /></ui:Button.Icon>
+                </ui:Button>
+            </StackPanel>
+            <TextBlock Text="Zeigt, ob ein VPN aktiv ist, was im Internet von Ihnen sichtbar ist (IP, Provider, Standort), über welchen Weg Ihre DNS-Anfragen laufen – und prüft auf DNS- und IPv6-Lecks."
+                       Style="{StaticResource PageSubtitle}" />
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- Statusbanner -->
+                <Border x:Name="Banner" CornerRadius="8" Padding="16,12" Margin="0,0,0,12" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="BannerGlyph" FontFamily="{StaticResource IconFont}" Text="&#xEA18;" FontSize="26"
+                                   VerticalAlignment="Center" Margin="0,0,14,0" Foreground="White" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="BannerText" FontSize="16" FontWeight="SemiBold" Foreground="White"
+                                       Text="Noch nicht geprüft" />
+                            <TextBlock x:Name="BannerSub" FontSize="12" Foreground="White" Opacity="0.85"
+                                       Text="„Prüfen“ fragt ipify.org, ip-api.com und Googles DNS-Resolver ab." />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Abschnitte -->
+                <ItemsControl x:Name="SectionList" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource SectionTitle}" />
+                                    <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource CheckItemTemplate}" Focusable="False" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</infra:ToolPage>

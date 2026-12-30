@@ -127,6 +127,7 @@ public partial class MainView : UserControl
         _building = true;
         Nav.SelectedItem = Nav.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is ToolInfo t && t.Key == key);
         _building = false;
+        UpdateVpnIndicator();
     }
 
     /* ------------------------------------------------------------------ Layout (breit / kompakt) */
@@ -159,6 +160,7 @@ public partial class MainView : UserControl
         ProjectBox.Width = compact ? Math.Max(100, Math.Min(200, width - 334)) : 230;
         ReportButton.Content = compact ? L.T("+ Bericht") : L.T("+ Zum Bericht");
         FavButton.Content = compact ? "★" : L.T("★ Favorit");
+        VpnLabel.IsVisible = !compact;   // iPhone: nur der Statuspunkt
         ReportButton.MinWidth = FavButton.MinWidth = compact ? 0 : 90;
         Toolbar.Padding = compact ? new Thickness(10, 6, 10, 6) : new Thickness(28, 8, 20, 8);
         Host.Margin = compact ? new Thickness(12, 12, 12, 12) : new Thickness(28, 18, 28, 18);
@@ -353,6 +355,20 @@ public partial class MainView : UserControl
         if (app == null) return;
         bool dark = app.ActualThemeVariant == ThemeVariant.Dark;
         app.RequestedThemeVariant = dark ? ThemeVariant.Light : ThemeVariant.Dark;
+    }
+
+    private void Vpn_Click(object sender, RoutedEventArgs e) => Open("privacy");
+
+    /// <summary>Symbol oben rechts: grün bei aktivem VPN-Tunnel, grau sonst – nur lokal, ohne Netzabfrage.</summary>
+    public void UpdateVpnIndicator()
+    {
+        var tunnels = Services.PrivacyStatus.ActiveTunnels();
+        bool active = tunnels.Count > 0;
+        VpnDot.Fill = new Avalonia.Media.SolidColorBrush(active ? Palette.Ok : Avalonia.Media.Color.FromRgb(0x8A, 0x90, 0x99));
+        VpnLabel.Text = L.T(active ? "VPN aktiv" : "Kein VPN");
+        ToolTip.SetTip(VpnButton, active
+            ? L.F("VPN aktiv: {0}. Klicken für die Datenschutz-Prüfung.", string.Join(", ", tunnels.Select(t => t.Kind).Distinct()))
+            : L.T("Kein VPN-Tunnel aktiv. Klicken für die Datenschutz-Prüfung."));
     }
 }
 

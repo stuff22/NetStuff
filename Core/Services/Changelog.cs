@@ -24,6 +24,8 @@ public static class Changelog
     public static readonly ChangeVersion[] Versions =
     {
         new("1.2.0", null, "Befehlszeile und Scan-Vergleich",
+            new ChangeEntry("VPN & Datenschutz (System)",
+                "Ein Symbol oben rechts zeigt, ob gerade ein VPN-Tunnel aktiv ist (WireGuard, OpenVPN, Mullvad, NordVPN und viele mehr). Das neue Werkzeug „VPN & Datenschutz“ zeigt auf Knopfdruck, was im Internet von Ihnen sichtbar ist (öffentliche IP, Provider, ungefährer Standort), über welchen Weg Ihre DNS-Anfragen laufen, und prüft auf DNS- und IPv6-Lecks. Externe Dienste werden nur beim Klick auf „Prüfen“ abgefragt."),
             new ChangeEntry("Befehlszeile (Strg+K, am Mac ⌘K)",
                 "Kurz eintippen, was Sie wollen: „ping fritzbox“, „zertifikat it-stuff.at“ oder „netzwerk scannen“. Net-Stuff kennt Ihre Favoriten, SSH-Hosts und überwachten Geräte beim Namen. Öffnen über die Tastenkombination oder den Knopf in der Werkzeugleiste."),
             new ChangeEntry("Netzwerkscanner: Vergleich mit dem letzten Scan",

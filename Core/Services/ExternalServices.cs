@@ -11,7 +11,8 @@ public static class ExternalServices
     private static readonly (string Name, string Use)[] Fixed =
     {
         ("ip-api.com", "Standorte von Routern und Mailservern (Traceroute, E-Mail-Header) – sendet deren IP-Adressen; Provider und ungefährer Standort des eigenen Anschlusses (Übersicht, auf Knopfdruck)"),
-        ("ipify.org", "eigene öffentliche IP-Adresse (Übersicht, auf Knopfdruck)"),
+        ("ipify.org", "eigene öffentliche IP-Adresse (Übersicht und „VPN & Datenschutz“, auf Knopfdruck)"),
+        ("o-o.myaddr.l.google.com (Googles DNS-Resolver)", "DNS-Lecktest: über welche IP Ihre DNS-Anfragen das Gerät verlassen („VPN & Datenschutz“, auf Knopfdruck)"),
         ("speed.cloudflare.com", "Speedtest"),
         ("OpenStreetMap", "Kartenkacheln (Traceroute) und Kartenlink (Exif-Checker)"),
         ("rdap.org", "Whois / RDAP"),
