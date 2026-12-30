@@ -34,6 +34,21 @@ public interface IPacketCapture
 }
 
 /// <summary>
+/// Spracherkennung für die Befehlszeile (Windows: SAPI offline; macOS/iOS: Apple Speech).
+/// „Taste drücken und sprechen“ – hört einmal zu und liefert den erkannten Text.
+/// </summary>
+public interface ISpeechRecognizer
+{
+    /// <summary>
+    /// Hört über das Standardmikrofon zu, bis der Satz zu Ende ist oder <paramref name="ct"/> abbricht.
+    /// <paramref name="hints"/> sind bekannte Wörter (Werkzeuge, Zielnamen), die die Erkennung bevorzugt.
+    /// <paramref name="partial"/> meldet Zwischenergebnisse während des Sprechens (nicht auf dem UI-Thread).
+    /// Rückgabe: erkannter Text, oder "" wenn nichts verstanden oder abgebrochen wurde.
+    /// </summary>
+    Task<string> ListenAsync(IReadOnlyCollection<string> hints, Action<string> partial, CancellationToken ct);
+}
+
+/// <summary>
 /// Plattformdienste. Die jeweilige App (Windows/WPF, macOS, iOS) setzt beim Start ihre Umsetzungen;
 /// nicht gesetzte Dienste gelten als „auf dieser Plattform nicht verfügbar“.
 /// </summary>
@@ -84,6 +99,11 @@ public static class Platform
 
     /// <summary>Gerätezustand für den System-Check (iOS). null = nicht verfügbar.</summary>
     public static Func<Services.DeviceHealth> DeviceHealth { get; set; }
+
+    /// <summary>Spracherkennung für die Befehlszeile (Windows: SAPI; macOS/iOS: Apple Speech). null = nicht verfügbar.</summary>
+    public static ISpeechRecognizer Speech { get; set; }
+
+    public static bool HasSpeech => Speech != null;
 
     /// <summary>
     /// Läuft die App in der App-Sandbox (Mac App Store; iOS immer)? Dort sind Root-Rechte, Paketmitschnitt,

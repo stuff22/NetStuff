@@ -78,6 +78,25 @@ public static class CommandLine
     /// <summary>Werkzeuge, deren Favoriten eine Host-Adresse enthalten (kein Bereich, kein Ordner).</summary>
     private static readonly HashSet<string> HostTools = Specs.Where(s => s.Takes is Takes.Host or Takes.Url).Select(s => s.Tool).ToHashSet();
 
+    /// <summary>
+    /// Bekannter Wortschatz für die Spracherkennung: Werkzeugnamen, deren Stichwörter und die Zielnamen.
+    /// Die Plattform baut daraus eine Grammatik, damit „ping fritzbox“ oder „netzwerk scannen“ offline
+    /// sicher erkannt werden – ergänzt um freies Diktat für alles andere.
+    /// </summary>
+    public static List<string> Vocabulary(IReadOnlyDictionary<string, string> tools, IReadOnlyList<NamedTarget> targets = null)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string s) { s = (s ?? "").Trim(); if (s.Length >= 2) set.Add(s); }
+        foreach (var s in Specs.Where(s => tools.ContainsKey(s.Tool)))
+        {
+            Add(L.T(tools[s.Tool]));
+            foreach (var w in s.Words) Add(w);
+        }
+        foreach (var w in new[] { "stopp", "stop", "abbrechen", "zum Bericht", "add to report" }) Add(w);
+        foreach (var t in targets ?? []) Add(t.Name);
+        return set.ToList();
+    }
+
     /// <summary>Alle Ziele mit Namen: Favoriten, SSH-Hosts und überwachte Geräte (UI-Thread).</summary>
     public static List<NamedTarget> LoadTargets()
     {
