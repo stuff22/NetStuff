@@ -1,0 +1,28 @@
+<l:ToolView xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:l="using:NetStuff.Ui.Infrastructure"
+            x:Class="NetStuff.Ui.Views.PrivacyView">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <StackPanel Orientation="Horizontal" Spacing="20">
+                <TextBlock Classes="PageTitle" Text="{l:T 'VPN &amp; Datenschutz'}" />
+                <Button x:Name="CheckButton" Content="{l:T 'Prüfen'}" Click="Check_Click" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Classes="PageSubtitle"
+                       Text="{l:T 'Zeigt, ob ein VPN aktiv ist, was im Internet von Ihnen sichtbar ist (IP, Provider, Standort), über welchen Weg Ihre DNS-Anfragen laufen – und prüft auf DNS- und IPv6-Lecks.'}" />
+        </StackPanel>
+        <ScrollViewer>
+            <StackPanel>
+                <Border x:Name="Banner" CornerRadius="8" Padding="16,12" Margin="0,0,0,12">
+                    <StackPanel Spacing="2">
+                        <TextBlock x:Name="BannerText" FontSize="16" FontWeight="SemiBold" Foreground="White"
+                                   TextWrapping="Wrap" Text="{l:T 'Noch nicht geprüft'}" />
+                        <TextBlock x:Name="BannerSub" FontSize="12" Foreground="White" Opacity="0.85" TextWrapping="Wrap"
+                                   Text="{l:T '„Prüfen“ fragt ipify.org, ip-api.com und Googles DNS-Resolver ab.'}" />
+                    </StackPanel>
+                </Border>
+                <StackPanel x:Name="SectionPanel" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</l:ToolView>
