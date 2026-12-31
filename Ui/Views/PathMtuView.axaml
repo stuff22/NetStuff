@@ -32,7 +32,7 @@
             </Border>
         </Grid>
 
-        <TextBox Grid.Row="2" x:Name="LogBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+        <TextBox Grid.Row="2" x:Name="LogBox" AutomationProperties.Name="{l:T 'Protokoll'}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                  FontFamily="Menlo, Consolas, monospace" FontSize="12.5" VerticalContentAlignment="Top" />
     </Grid>
 </l:ToolView>

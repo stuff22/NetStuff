@@ -23,17 +23,24 @@
             <DockPanel>
                 <!-- Werkzeugleiste -->
                 <Border x:Name="Toolbar" DockPanel.Dock="Top" BorderBrush="{DynamicResource CardStrokeBrush}" BorderThickness="0,0,0,1" Padding="28,8,20,8">
-                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto">
                         <Button x:Name="MenuButton" Content="☰" MinWidth="40" Margin="0,0,10,0" IsVisible="False" Click="Menu_Click"
                                 ToolTip.Tip="{l:T 'Werkzeuge'}" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <TextBlock x:Name="ProjectLabel" Text="{l:T 'Projekt'}" Classes="Status" VerticalAlignment="Center" />
                             <ComboBox x:Name="ProjectBox" Width="230" PlaceholderText="{l:T '(kein Projekt)'}" />
                             <Button x:Name="ReportButton" Content="{l:T '+ Zum Bericht'}" Click="AddToReport_Click" />
-                            <Button x:Name="FavButton" Content="{l:T '★ Favorit'}" Click="Favorite_Click" />
+                            <Button x:Name="FavButton" AutomationProperties.Name="{l:T 'Favorit'}" Content="{l:T '★ Favorit'}" Click="Favorite_Click" />
                         </StackPanel>
-                        <TextBlock Grid.Column="2" x:Name="ToolbarInfo" Classes="Status" Margin="14,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <Button Grid.Column="4" x:Name="ThemeButton" Content="◐" ToolTip.Tip="{l:T 'Hell / Dunkel umschalten'}" Click="Theme_Click" MinWidth="36" />
+                        <TextBlock Grid.Column="2" x:Name="ToolbarInfo" AutomationProperties.LiveSetting="Polite" Classes="Status" Margin="14,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="4" x:Name="VpnButton" Margin="0,0,8,0" Click="Vpn_Click" ToolTip.Tip="{l:T 'VPN-Status'}">
+                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                <Ellipse x:Name="VpnDot" Width="10" Height="10" VerticalAlignment="Center" />
+                                <TextBlock x:Name="VpnLabel" Text="{l:T 'Kein VPN'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="5" x:Name="CommandButton" Content="›_" MinWidth="36" Margin="0,0,8,0" Click="Command_Click" />
+                        <Button Grid.Column="6" x:Name="ThemeButton" Content="◐" ToolTip.Tip="{l:T 'Hell / Dunkel umschalten'}" Click="Theme_Click" MinWidth="36" />
                     </Grid>
                 </Border>
                 <!-- Schmal (iPhone): ganze Seite senkrecht scrollbar, siehe MainView.UpdatePageHeight -->
@@ -56,6 +63,18 @@
                             <StackPanel x:Name="SheetRows" Margin="18,0,18,4" />
                         </ScrollViewer>
                     </DockPanel>
+                </Border>
+            </Border>
+            <!-- Befehlszeile (⌘K / Strg+K), siehe MainView.Commands.cs -->
+            <Border x:Name="CommandLayer" IsVisible="False" Background="#66000000" PointerPressed="CommandBackdrop_Pressed">
+                <Border x:Name="CommandCard" Classes="Card" Padding="10" MaxWidth="620" VerticalAlignment="Top" CornerRadius="12"
+                        PointerPressed="CommandCard_Pressed">
+                    <StackPanel Spacing="6">
+                        <TextBox x:Name="CommandBox" FontSize="16" PlaceholderText="{l:T 'z. B. ping fritzbox · zertifikat it-stuff.at · netzwerk scannen'}" />
+                        <ListBox x:Name="CommandList" Background="Transparent" SelectionMode="Single" MaxHeight="420" />
+                        <TextBlock x:Name="CommandEmpty" Classes="Status" Margin="6,2" TextWrapping="Wrap" IsVisible="False"
+                                   Text="{l:T 'Kein passender Befehl – zuerst das Werkzeug, dann das Ziel nennen.'}" />
+                    </StackPanel>
                 </Border>
             </Border>
         </Grid>

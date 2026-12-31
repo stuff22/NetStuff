@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using NetStuff.Ui.Infrastructure;
 
 namespace NetStuff.Ui.Views;
@@ -11,6 +12,12 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         if (UiOptions.Size is { } sz) { Width = sz.W; Height = sz.H; }
+        if (UiOptions.A11y != null) Opened += async (_, _) =>
+        {
+            try { await Accessibility.AuditAsync(this.GetVisualDescendants().OfType<MainView>().First(), UiOptions.A11y); }
+            catch (Exception ex) { File.WriteAllText(UiOptions.A11y, "FAIL " + ex); }
+            Close();
+        };
         if (UiOptions.Snapshot != null) Opened += async (_, _) => await SnapshotAsync(UiOptions.Snapshot, UiOptions.SnapDelay);
     }
 

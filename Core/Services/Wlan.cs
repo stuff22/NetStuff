@@ -90,7 +90,7 @@ public static class WlanAnalysis
         if (nets.Count == 0) return "";
         var mine = nets.FirstOrDefault(n => n.Connected);
         return L.F("Empfohlene Kanäle ({0}): {1}", band, string.Join(", ", BestChannels(nets, band)))
-               + (mine != null ? L.F("   ·   Dein AP „{0}“ funkt auf Kanal {1} ({2} MHz, {3} dBm)", mine.DisplaySsid, mine.Channel, mine.WidthMhz, mine.Rssi) : "")
+               + (mine != null ? L.F("   ·   Ihr AP „{0}“ funkt auf Kanal {1} ({2} MHz, {3} dBm)", mine.DisplaySsid, mine.Channel, mine.WidthMhz, mine.Rssi) : "")
                + (band == "5 GHz" ? L.T("   ·   Kanäle 52–140 sind DFS-Kanäle (Radar-Erkennung).") : "");
     }
 }

@@ -60,9 +60,11 @@
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,10">
             <ProgressBar x:Name="Progress" Height="4" MinWidth="0" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" x:Name="StatusText" Classes="Status" Margin="12,0,0,0" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="ChangeText" Margin="0,6,0,0" FontWeight="SemiBold" TextWrapping="Wrap"
+                       IsVisible="{Binding #ChangeText.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </Grid>
 
         <!-- Breit: Tabelle; Spalten mit Priority verschwinden bei Platzmangel (höchste Zahl zuerst) statt waagrecht zu scrollen -->
@@ -71,6 +73,7 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="{l:T 'IP-Adresse'}" Binding="{Binding Ip}" SortMemberPath="SortKey" Width="125" />
                 <DataGridTextColumn Header="Hostname" Binding="{Binding Hostname}" Width="190" />
+                <DataGridTextColumn Header="{l:T 'Änderung'}" Binding="{Binding Change}" Width="150" l:Responsive.Priority="2" />
                 <DataGridTextColumn Header="{l:T 'Typ'}" Binding="{Binding Type}" Width="170" l:Responsive.Priority="1" />
                 <DataGridTextColumn Header="{l:T 'MAC-Adresse'}" Binding="{Binding Mac}" Width="170" l:Responsive.Priority="2" />
                 <DataGridTextColumn Header="{l:T 'Hersteller'}" Binding="{Binding Vendor}" Width="170" l:Responsive.Priority="3" />
@@ -108,6 +111,8 @@
                             </Grid>
                             <TextBlock Text="{Binding Hostname}" TextTrimming="CharacterEllipsis"
                                        IsVisible="{Binding Hostname, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Text="{Binding Change}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       IsVisible="{Binding Change, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Text="{Binding Type}" Foreground="{DynamicResource AccentTextBrush}" TextTrimming="CharacterEllipsis"
                                        IsVisible="{Binding Type, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Text="{Binding Model}" Classes="Status" Margin="0" TextTrimming="CharacterEllipsis"

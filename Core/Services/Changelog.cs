@@ -23,6 +23,20 @@ public static class Changelog
 {
     public static readonly ChangeVersion[] Versions =
     {
+        new("1.2.0", null, "Befehlszeile und Scan-Vergleich",
+            new ChangeEntry("VPN & Datenschutz (System)",
+                "Ein Symbol oben rechts zeigt, ob gerade ein VPN-Tunnel aktiv ist (WireGuard, OpenVPN, Mullvad, NordVPN und viele mehr). Das neue Werkzeug „VPN & Datenschutz“ zeigt auf Knopfdruck, was im Internet von Ihnen sichtbar ist (öffentliche IP, Provider, ungefährer Standort), über welchen Weg Ihre DNS-Anfragen laufen, und prüft auf DNS- und IPv6-Lecks. Externe Dienste werden nur beim Klick auf „Prüfen“ abgefragt."),
+            new ChangeEntry("Befehlszeile (Strg+K, am Mac ⌘K)",
+                "Kurz eintippen, was Sie wollen: „ping fritzbox“, „zertifikat it-stuff.at“ oder „netzwerk scannen“. Net-Stuff kennt Ihre Favoriten, SSH-Hosts und überwachten Geräte beim Namen. Öffnen über die Tastenkombination oder den Knopf in der Werkzeugleiste."),
+            new ChangeEntry("Netzwerkscanner: Vergleich mit dem letzten Scan",
+                "Nach jedem vollständigen Scan steht in der Spalte „Änderung“, welche Geräte neu sind, fehlen, wieder da sind, eine andere IP-Adresse haben oder einen neuen offenen Port. Die Scans bleiben nur auf diesem Gerät."),
+            new ChangeEntry("SSH: Schnellverbindung kennt gespeicherte Hosts",
+                "Der Name eines gespeicherten Hosts genügt – Net-Stuff verbindet mit der gespeicherten Anmeldung."),
+            new ChangeEntry("iPhone: bessere Lesbarkeit und größere Knöpfe",
+                "Ergebnisse nutzen jetzt die volle Breite, Knöpfe und Felder sind groß genug zum Tippen, und Knopfleisten brechen um statt abgeschnitten zu werden.", On.Apple),
+            new ChangeEntry("Bedienung mit VoiceOver",
+                "Eingabefelder, Symbolknöpfe, Diagramme und Gerätekarten haben jetzt Namen, die VoiceOver vorliest.", On.Apple)),
+
         new("1.1.15", null, "Schutz vor Datenverlust und Abfragen nur auf Wunsch",
             new ChangeEntry("Schutz vor Datenverlust",
                 "Ist eine Datei mit Favoriten, Verlauf, Monitoren, WoL-Geräten oder SSH-Hosts beschädigt, lädt Net-Stuff jetzt die letzte Sicherung und hebt die beschädigte Datei auf, statt sie zu überschreiben. Hat das Cloud-Laufwerk eine Datei noch nicht geladen, werden Ihre Änderungen später zusammengeführt. Hinweise dazu stehen in den Einstellungen beim Speicherort."),

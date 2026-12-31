@@ -31,14 +31,11 @@ public static class UiFactory
 
     public static Control Item(CheckItem i)
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("24,190,*"), Margin = new Thickness(0, 3) };
+        var g = new Controls.CheckRow { Margin = new Thickness(0, 3) };
         g.Children.Add(new TextBlock { Text = Glyph(i.Level), Foreground = Palette.For(i.Level), FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Left });
         var name = new SelectableTextBlock { Text = i.Name, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 0) };
-        Grid.SetColumn(name, 1);
-        g.Children.Add(name);
+        if (i.Name != "") g.Children.Add(name);
         var value = new SelectableTextBlock { Text = i.Value, TextWrapping = TextWrapping.Wrap };
-        Grid.SetColumn(value, 2);
-        if (i.Name == "") { Grid.SetColumn(value, 1); Grid.SetColumnSpan(value, 2); }
         g.Children.Add(value);
         return g;
     }

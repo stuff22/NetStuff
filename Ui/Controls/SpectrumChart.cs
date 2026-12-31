@@ -45,6 +45,8 @@ public class SpectrumChart : Control
         _ => (2400, 2495, Enumerable.Range(1, 14).Select(c => (c, c == 14 ? 2484.0 : 2407 + c * 5.0, true))),
     };
 
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Infrastructure.DescribedPeer(this, () => L.F("WLAN-Spektrum {0}: {1} Netze", Band, Networks.Count));
+
     public override void Render(DrawingContext dc)
     {
         double w = Bounds.Width, h = Bounds.Height;

@@ -3,6 +3,7 @@
     <!-- Gemeinsame Stile (Gegenstück zu App.xaml der WPF-App) -->
     <Style Selector="TextBlock.PageTitle">
         <Setter Property="FontSize" Value="26" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Margin" Value="0,0,0,2" />
     </Style>
@@ -48,20 +49,33 @@
         <Setter Property="Width" Value="140" />
         <Setter Property="FormatString" Value="0" />
     </Style>
-    <!-- Kompakt (iPhone, schmale Fenster): feste Feldbreiten begrenzen -->
-    <Style Selector="UserControl.compact TextBox">
-        <Setter Property="MaxWidth" Value="320" />
+    <!-- Kompakt (iPhone, schmale Fenster): Knöpfe und Felder mindestens 44 Punkte hoch (Apple-Vorgabe fürs Tippen), Feldbreiten begrenzen -->
+    <Style Selector=":is(UserControl).compact TextBox">
+        <Setter Property="MaxWidth" Value="440" />
+        <Setter Property="MinHeight" Value="44" />
     </Style>
-    <Style Selector="UserControl.compact ComboBox">
-        <Setter Property="MaxWidth" Value="320" />
+    <Style Selector=":is(UserControl).compact TextBox[AcceptsReturn=False]">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector="UserControl.compact Button">
+    <Style Selector=":is(UserControl).compact ComboBox">
+        <Setter Property="MaxWidth" Value="440" />
+        <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <Style Selector=":is(UserControl).compact NumericUpDown">
+        <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <Style Selector=":is(UserControl).compact ListBoxItem">
+        <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <Style Selector=":is(UserControl).compact Button">
         <Setter Property="MinWidth" Value="64" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style Selector="UserControl.compact CheckBox">
+    <Style Selector=":is(UserControl).compact CheckBox">
         <Setter Property="MinWidth" Value="0" />
     </Style>
-    <Style Selector="UserControl.compact TextBlock.PageTitle">
+    <Style Selector=":is(UserControl).compact TextBlock.PageTitle">
         <Setter Property="FontSize" Value="24" />
     </Style>
     <Style Selector="DataGrid">

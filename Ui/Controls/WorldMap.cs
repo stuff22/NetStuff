@@ -223,6 +223,8 @@ public class WorldMap : Control
         new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface(FontFamily.Default, FontStyle.Normal, bold ? FontWeight.SemiBold : FontWeight.Normal), size, brush);
 
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Infrastructure.DescribedPeer(this, () => L.T("Karte"));
+
     public override void Render(DrawingContext dc)
     {
         double w = Bounds.Width, h = Bounds.Height;
@@ -302,7 +304,7 @@ public class WorldMap : Control
         }
 
         // Quellenangabe (Pflicht laut OSM-Lizenz)
-        var attr = Text("© OpenStreetMap-Mitwirkende", 10, new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)));
+        var attr = Text(L.T("© OpenStreetMap-Mitwirkende"), 10, new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)));
         dc.FillRectangle(new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)), new Rect(w - attr.Width - 10, h - attr.Height - 4, attr.Width + 10, attr.Height + 4));
         dc.DrawText(attr, new Point(w - attr.Width - 5, h - attr.Height - 2));
     }

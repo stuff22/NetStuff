@@ -19,11 +19,11 @@
                     <TextBox x:Name="ServerBox" Width="200" PlaceholderText="{l:T 'automatisch'}" />
                 </StackPanel>
                 <CheckBox x:Name="FollowBox" Content="{l:T 'Weiterleitungen folgen'}" IsChecked="True" VerticalAlignment="Bottom" Margin="0,0,16,2" />
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Spacing="8">
+                <WrapPanel VerticalAlignment="Bottom" ItemSpacing="8" LineSpacing="8">
                     <Button x:Name="WhoisButton" Classes="accent" Content="Whois" Click="Whois_Click" />
                     <Button x:Name="RdapButton" Content="RDAP" Click="Rdap_Click" />
                     <Button Content="{l:T 'Kopieren'}" Click="Copy_Click" />
-                </StackPanel>
+                </WrapPanel>
             </WrapPanel>
         </Border>
 
@@ -31,7 +31,7 @@
             <ScrollViewer Margin="0,0,12,0">
                 <StackPanel x:Name="SummaryPanel" />
             </ScrollViewer>
-            <TextBox Grid.Column="1" x:Name="RawBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+            <TextBox Grid.Column="1" x:Name="RawBox" AutomationProperties.Name="{l:T 'Rohdaten'}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                      FontFamily="Menlo, Consolas, monospace" FontSize="12.5" VerticalContentAlignment="Top" />
         </Grid>
     </Grid>

@@ -12,7 +12,7 @@ namespace NetStuff.Services;
 
 public class ScanHost : Bindable
 {
-    private string _hostname = "", _mac = "", _vendor = "", _type = "", _ports = "", _info = "", _model = "", _serial = "";
+    private string _hostname = "", _mac = "", _vendor = "", _type = "", _ports = "", _info = "", _model = "", _serial = "", _change = "";
     private long? _ping;
 
     public IPAddress Address { get; init; }
@@ -36,6 +36,8 @@ public class ScanHost : Bindable
     /// <summary>Modell/Hersteller laut Gerät oder Router (mDNS, UPnP, Ubiquiti, HTTP-API, SNMP, UniFi).</summary>
     public string Model { get => _model; set => Set(ref _model, value); }
     public string Serial { get => _serial; set => Set(ref _serial, value); }
+    /// <summary>Unterschied zum letzten Scan dieses Netzes, siehe <see cref="ScanComparison"/> (leer = unverändert).</summary>
+    public string Change { get => _change; set => Set(ref _change, value); }
     /// <summary>Woher die MAC-Adresse stammt (leer = eigene ARP-Tabelle).</summary>
     public string MacSource { get; set; } = "";
     public string Firmware { get; set; } = "";
@@ -356,11 +358,11 @@ public static class NetworkScanner
     /// <summary>CSV (Semikolon, für Excel) der Scan-Ergebnisse.</summary>
     public static string ToCsv(IEnumerable<ScanHost> hosts)
     {
-        var sb = new StringBuilder("IP;Hostname;MAC;MAC-Quelle;Hersteller;Modell;Seriennummer;Typ;Offene Ports;Ping ms;Info\n");
+        var sb = new StringBuilder("IP;Hostname;MAC;MAC-Quelle;Hersteller;Modell;Seriennummer;Typ;Offene Ports;Ping ms;Info;Änderung\n");
         string Q(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
         foreach (var h in hosts)
             sb.AppendLine(string.Join(";", Q(h.Ip), Q(h.Hostname), Q(h.Mac), Q(h.Mac == "" ? "" : h.MacSource == "" ? "ARP" : h.MacSource), Q(h.Vendor),
-                Q(h.Model), Q(h.Serial), Q(h.Type), Q(h.Ports), h.Ping?.ToString() ?? "", Q(h.Info)));
+                Q(h.Model), Q(h.Serial), Q(h.Type), Q(h.Ports), h.Ping?.ToString() ?? "", Q(h.Info), Q(h.Change)));
         return sb.ToString();
     }
 

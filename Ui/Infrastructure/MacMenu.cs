@@ -27,6 +27,8 @@ public static class MacMenu
     public static NativeMenu BuildWindowMenu(Window window, Func<MainView> main)
     {
         var tools = new NativeMenu();
+        tools.Add(Item(L.T("Befehl eingeben …"), () => main()?.OpenCommands(), new KeyGesture(Key.K, KeyModifiers.Meta)));
+        tools.Add(new NativeMenuItemSeparator());
         foreach (var group in Tools.Visible.Where(t => t.Group != "App").GroupBy(t => t.Group))
         {
             var sub = new NativeMenu();

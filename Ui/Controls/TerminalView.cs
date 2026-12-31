@@ -142,6 +142,8 @@ public class TerminalView : Control
 
     private static Color FromTuple((byte R, byte G, byte B) t) => Color.FromRgb(t.R, t.G, t.B);
 
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Infrastructure.DescribedPeer(this, () => L.T("Terminal"));
+
     public override void Render(DrawingContext dc)
     {
         dc.FillRectangle(BgBrush, new Rect(Bounds.Size));

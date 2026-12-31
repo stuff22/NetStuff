@@ -9,15 +9,15 @@
                 <TextBlock Classes="PageSubtitle" Text="{l:T 'Hosts in Gruppen speichern und per Doppelklick verbinden – über den Cloud-Speicher auf allen Geräten. Passwörter und Schlüssel liegen verschlüsselt im Tresor (Master-Passwort).'}" />
             </StackPanel>
 
-            <Grid Grid.Row="1" ColumnDefinitions="290,8,*" Classes="responsive">
+            <Grid Grid.Row="1" ColumnDefinitions="310,8,*" Classes="responsive">
                 <DockPanel MinHeight="260">
                     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
                         <TextBox x:Name="QuickBox" PlaceholderText="{l:T 'Schnellverbindung: benutzer@host:port'}" KeyDown="Quick_KeyDown" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <WrapPanel ItemSpacing="8" LineSpacing="8">
                             <Button Content="{l:T 'Neuer Host'}" Click="New_Click" />
                             <Button x:Name="ConnectButton" Classes="accent" Content="{l:T 'Verbinden'}" Click="Connect_Click" />
                             <Button Content="{l:T 'Bearbeiten'}" Click="Edit_Click" />
-                        </StackPanel>
+                        </WrapPanel>
                         <TextBox x:Name="FilterBox" PlaceholderText="{l:T 'Hosts suchen …'}" />
                     </StackPanel>
                     <Border DockPanel.Dock="Bottom" Classes="Card" Margin="0,8,0,0" Padding="10,8">

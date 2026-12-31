@@ -143,6 +143,7 @@ public partial class SshPage : ToolPage
         var text = (QuickBox.Text ?? "").Trim();
         if (text.StartsWith("ssh ", StringComparison.OrdinalIgnoreCase)) text = text[4..].Trim();
         if (text == "") return;
+        if (SshStore.Find(text) is { } saved) { _ = ConnectAsync(saved); return; }   // mit gespeicherter Anmeldung
         var h = new SshHost();
         int at = text.LastIndexOf('@');
         if (at > 0) { h.User = text[..at]; text = text[(at + 1)..]; }

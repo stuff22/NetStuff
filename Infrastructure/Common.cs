@@ -50,10 +50,14 @@ public class ToolPage : UserControl
     }
 
     /// <summary>Beim Schließen des Tabs laufende Vorgänge stoppen.</summary>
-    public virtual void OnClosing()
+    public virtual void OnClosing() => Stop();
+
+    /// <summary>Laufenden Test anhalten (klickt den Stopp-Button). false = es läuft keiner.</summary>
+    public bool Stop()
     {
-        if (FindName("StopButton") is System.Windows.Controls.Primitives.ButtonBase b && b.IsEnabled)
-            b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        if (FindName("StopButton") is not System.Windows.Controls.Primitives.ButtonBase { IsEnabled: true } b) return false;
+        b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        return true;
     }
 
     protected static MainWindow Main => (MainWindow)Application.Current.MainWindow;

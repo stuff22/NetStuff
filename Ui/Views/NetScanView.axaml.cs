@@ -80,6 +80,7 @@ public partial class NetScanView : ToolView
         StartButton.IsEnabled = false;
         StopButton.IsEnabled = true;
         _hosts.Clear();
+        ChangeText.Text = "";
         Progress.Maximum = ips.Count;
         Progress.Value = 0;
         var sw = Stopwatch.StartNew();
@@ -109,15 +110,20 @@ public partial class NetScanView : ToolView
 
         try
         {
-            await NetworkScanner.ScanAsync(ips, settings, Insert,
+            var hosts = await NetworkScanner.ScanAsync(ips, settings, Insert,
                 (done, count) => Dispatcher.UIThread.Post(() =>
                 {
                     Progress.Value = done;
                     StatusText.Text = L.F("{0}/{1} Adressen · {2} Geräte", done, ips.Count, count);
                 }),
                 text => Dispatcher.UIThread.Post(() => { StatusText.Text = text; OuiText.Text = NetworkScanner.OuiStatus(); }), ct);
-            StatusText.Text = L.F("Fertig: {0} Geräte in {1:0.0} s", _hosts.Count, sw.Elapsed.TotalSeconds)
+            StatusText.Text = L.F("Fertig: {0} Geräte in {1:0.0} s", hosts.Count, sw.Elapsed.TotalSeconds)
                 + (settings.RouterSummary != "" ? " · " + settings.RouterSummary : "");
+            if (ScanComparison.CompareAndSave(ips, hosts, settings.CheckPorts) is { } diff)
+            {
+                ChangeText.Text = diff.Summary;
+                foreach (var h in diff.Missing) Insert(h);   // fehlende Geräte bleiben sichtbar, markiert in der Spalte „Änderung“
+            }
         }
         catch (OperationCanceledException)
         {
@@ -158,6 +164,7 @@ public partial class NetScanView : ToolView
         var rows = new List<(string, string)>
         {
             (L.T("IP-Adresse"), h.Ip + (h.IsSelf ? L.T(" (dieses Gerät)") : h.IsGateway ? L.T(" (Gateway)") : "")),
+            (L.T("Änderung"), h.Change),
             ("Hostname", h.Hostname),
             (L.T("Typ"), h.Type),
             (L.T("MAC-Adresse"), h.Mac == "" ? "" : h.Mac + (h.MacSource != "" ? L.F(" (über {0})", h.MacSource) : "")),

@@ -47,6 +47,7 @@ public static class Tools
         new("diskusage", "Speicher-Checker", "System", () => new DiskUsageView()),
         new("exif", "Exif-Checker", "System", () => new ExifView()),
         new("syscheck", "System-Check", "System", () => new SystemCheckView()),
+        new("privacy", "VPN & Datenschutz", "System", () => new PrivacyView()),
 
         new("settings", "Einstellungen", "App", () => new SettingsView()),
         new("news", "Neues", "App", () => new NewsView()),

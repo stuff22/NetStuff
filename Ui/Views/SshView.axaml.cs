@@ -36,7 +36,7 @@ public partial class SshView : ToolView
     public SshView()
     {
         InitializeComponent();
-        HelpText.Text = Mac
+        HelpText.Text = Touch.Active ? L.T(Touch.SshHelp) : Mac
             ? L.T("Doppelklick auf einen Host öffnet eine Sitzung in einem eigenen Reiter. Mehrere Sitzungen gleichzeitig sind möglich. Kopieren: markieren + ⌘C, Einfügen: ⌘V. ⌘+/⌘− ändert die Schriftgröße, Umschalt+Bild auf/ab blättert im Verlauf. Nach einem Verbindungsabbruch verbindet Enter neu.")
             : L.T("Doppelklick auf einen Host öffnet eine Sitzung in einem eigenen Reiter. Mehrere Sitzungen gleichzeitig sind möglich. Kopieren: markieren + Strg+Umschalt+C, Einfügen: Strg+Umschalt+V oder Rechtsklick. Strg+Mausrad ändert die Schriftgröße, Umschalt+Bild auf/ab blättert im Verlauf. Nach einem Verbindungsabbruch verbindet Enter neu.");
         AuthEdit.SelectionChanged += (_, _) =>
@@ -152,6 +152,7 @@ public partial class SshView : ToolView
         var text = (QuickBox.Text ?? "").Trim();
         if (text.StartsWith("ssh ", StringComparison.OrdinalIgnoreCase)) text = text[4..].Trim();
         if (text == "") return;
+        if (SshStore.Find(text) is { } saved) { _ = ConnectAsync(saved); return; }   // mit gespeicherter Anmeldung
         var h = new SshHost();
         int at = text.LastIndexOf('@');
         if (at > 0) { h.User = text[..at]; text = text[(at + 1)..]; }

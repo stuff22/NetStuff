@@ -34,6 +34,9 @@ public class LineChart : Control
     private static FormattedText Text(string s, double size, IBrush brush) =>
         new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, size, brush);
 
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Infrastructure.DescribedPeer(this, () => 
+        L.T("Diagramm") + ": " + string.Join(", ", SeriesList.Select(s => $"{s.Name} {(s.Values.Count > 0 && s.Values[^1] is { } v ? $"{v:0.#} {Unit}" : "–")}")));
+
     public override void Render(DrawingContext dc)
     {
         double w = Bounds.Width, h = Bounds.Height;

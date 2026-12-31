@@ -110,7 +110,16 @@
                 <!-- Werkzeugleiste -->
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <TextBlock x:Name="ToolbarInfo" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <TextBlock x:Name="ToolbarInfo" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <ui:Button x:Name="VpnIndicator" Appearance="Transparent" Click="Vpn_Click" Margin="0,0,8,0"
+                                   Padding="8,4" ToolTip="VPN-Status">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="VpnGlyph" FontFamily="{StaticResource IconFont}" Text="&#xE785;" FontSize="16"
+                                           VerticalAlignment="Center" Margin="0,1,6,0" />
+                                <TextBlock x:Name="VpnLabel" Text="Kein VPN" VerticalAlignment="Center" FontSize="12.5" />
+                            </StackPanel>
+                        </ui:Button>
+                        <ui:Button Content="Befehl eingeben (Strg+K)" Click="Command_Click" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Projekt:" VerticalAlignment="Center" Margin="2,0,8,0" Style="{StaticResource Muted}" />
