@@ -1,10 +1,13 @@
 ﻿# Baut das MSIX-Paket für den Microsoft Store (Partner Center).
 #   Aufruf im Projektordner:  powershell -ExecutionPolicy Bypass -File Store\build-msix.ps1
-#   Ergebnis:                 Net-Stuff-<Version>\Net-Stuff-<Version>.msix  (unsigniert – der Store signiert selbst)
+#   Für Arm64 zusätzlich:     ... -File Store\build-msix.ps1 -Arch arm64
+#   Ergebnis:                 Net-Stuff-<Version>\Net-Stuff-<Version>.msix bzw. ...-arm64.msix  (unsigniert – der Store signiert selbst)
+#   Beide Pakete gehören in dieselbe Store-Übermittlung.
 # Die Identitätsdaten stehen in Store\store-identity.json und müssen exakt mit dem Partner Center übereinstimmen
 # (App → Produktverwaltung → Produktidentität).
 param(
     [string]$Version = "",
+    [ValidateSet("x64", "arm64")][string]$Arch = "x64",
     [switch]$Test     # zusätzlich das Paket lokal registrieren (Entwicklermodus nötig) – zum Ausprobieren vor dem Hochladen
 )
 $ErrorActionPreference = "Stop"
@@ -24,8 +27,9 @@ if ($id.IdentityName -like "PLATZHALTER*") {
 }
 
 $out = Join-Path $root "Net-Stuff-$Version"
-$layout = Join-Path $out "msix-layout"
-$msix = Join-Path $out "Net-Stuff-$Version.msix"
+$suffix = if ($Arch -eq "x64") { "" } else { "-$Arch" }
+$layout = Join-Path $out "msix-layout$suffix"
+$msix = Join-Path $out "Net-Stuff-$Version$suffix.msix"
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 New-Item -ItemType Directory -Force $layout | Out-Null
 
@@ -57,8 +61,8 @@ function Find-MakeAppx {
 $makeappx = Find-MakeAppx
 
 # ---------- App veröffentlichen (Ordner, keine Einzeldatei – so startet sie schneller) ----------
-Write-Host "Veröffentliche Net-Stuff $Version ..."
-dotnet publish NetStuff.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=false -p:Version=$Version -o $layout -nodeReuse:false
+Write-Host "Veröffentliche Net-Stuff $Version ($Arch) ..."
+dotnet publish NetStuff.csproj -c Release -r win-$Arch --self-contained -p:PublishSingleFile=false -p:Version=$Version -o $layout -nodeReuse:false
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish fehlgeschlagen." }
 Get-ChildItem $layout -Filter *.pdb -Recurse | Remove-Item
 
@@ -93,7 +97,7 @@ $manifest = @"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap rescap">
-  <Identity Name="$(X $id.IdentityName)" Publisher="$(X $id.Publisher)" Version="$msixVersion" ProcessorArchitecture="x64" />
+  <Identity Name="$(X $id.IdentityName)" Publisher="$(X $id.Publisher)" Version="$msixVersion" ProcessorArchitecture="$Arch" />
   <Properties>
     <DisplayName>$(X $id.DisplayName)</DisplayName>
     <PublisherDisplayName>$(X $id.PublisherDisplayName)</PublisherDisplayName>
@@ -139,4 +143,4 @@ if ($Test) {
 
 Write-Host ""
 Write-Host "Fertig: $msix"
-Write-Host "Version im Paket: $msixVersion"
+Write-Host "Version im Paket: $msixVersion, Architektur: $Arch"
