@@ -20,9 +20,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>15</string>
+    <string>16</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.15</string>
+    <string>1.2.0</string>
     <key>CFBundleIconFile</key>
     <string>netstuff</string>
     <key>LSMinimumSystemVersion</key>

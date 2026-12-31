@@ -1,6 +1,6 @@
 # Net-Stuff – Angaben für App Store Connect (iOS/iPadOS und macOS)
 
-Stand: 26. Dezember 2026, Version 1.1.15 (macOS Build 15, iOS Build 16) – Pakete müssen am Mac noch gebaut werden.
+Stand: 31. Dezember 2026, Version 1.2.0 (macOS Build 16, iOS Build 17) – Pakete müssen am Mac noch gebaut werden.
 Beide Plattformen laufen unter **einem** App-Eintrag (gleiche Bundle-ID `at.itstuff.netstuff`), jede Plattform
 hat aber eigene Versionsseite, Screenshots und Prüfung.
 
@@ -10,8 +10,8 @@ hat aber eigene Versionsseite, Screenshots und Prüfung.
 
 | Plattform | Datei |
 |---|---|
-| macOS | `Desktop/bin/appstore/Net-Stuff-1.1.15-15.pkg` |
-| iOS/iPadOS | `iOS/bin.nosync/appstore/Net-Stuff-iOS-1.1.15-16.ipa` |
+| macOS | `Desktop/bin/appstore/Net-Stuff-1.2.0-16.pkg` |
+| iOS/iPadOS | `iOS/bin.nosync/appstore/Net-Stuff-iOS-1.2.0-17.ipa` |
 
 Nach dem Upload erscheint bei jedem Build in TestFlight „Fehlende Compliance“ – siehe Abschnitt 5.
 
