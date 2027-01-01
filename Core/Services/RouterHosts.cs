@@ -24,6 +24,12 @@ public class RouterHostResult
     public Dictionary<string, RouterHost> Hosts { get; } = new();
     public List<string> Notes { get; } = new();
     public string Summary => string.Join(" · ", Notes);
+    /// <summary>UniFi: Anmeldung erfolgreich und Liste gelesen.</summary>
+    public bool LoggedIn { get; set; }
+    /// <summary>SHA-256 des Zertifikats, mit dem sich der Router gemeldet hat (nur https).</summary>
+    public string CertSha256 { get; set; } = "";
+    /// <summary>Das Zertifikat passt nicht zum erwarteten – es wurde nichts gesendet.</summary>
+    public bool CertChanged { get; set; }
 }
 
 /// <summary>
@@ -38,15 +44,16 @@ public static partial class RouterHosts
     /// <param name="tr064Port">TR-064-Port (FRITZ!Box: 49000; anderer Wert nur für den Selbsttest)</param>
     /// <param name="webBase">Basis-URL der Web-APIs (leer = https://router bzw. http://router; nur für den Selbsttest)</param>
     /// <param name="allowHttp">Kennwort auch unverschlüsselt (http) senden, wenn der Router kein https anbietet</param>
+    /// <param name="certPin">SHA-256 des erwarteten Zertifikats; bei einem anderen wird die Verbindung abgebrochen, bevor etwas gesendet wird (leer = jedes)</param>
     public static async Task<RouterHostResult> QueryAsync(IPAddress router, string user, string password, string community, CancellationToken ct,
-        int tr064Port = 49000, RouterKind kind = RouterKind.Auto, string webBase = null, bool allowHttp = false)
+        int tr064Port = 49000, RouterKind kind = RouterKind.Auto, string webBase = null, bool allowHttp = false, string certPin = "")
     {
         var result = new RouterHostResult();
         bool Use(RouterKind k) => kind == RouterKind.Auto || kind == k;
         var tasks = new List<Task>();
         if (Use(RouterKind.FritzBox)) tasks.Add(Tr064Async(router, tr064Port, user, password, result, ct));
         if (!string.IsNullOrWhiteSpace(community)) tasks.Add(SnmpArpAsync(router, community.Trim(), result, ct));
-        var web = new WebApiContext(router, user ?? "", password ?? "", webBase, kind != RouterKind.Auto, allowHttp, result);
+        var web = new WebApiContext(router, user ?? "", password ?? "", webBase, kind != RouterKind.Auto, allowHttp, certPin, result);
         if (Use(RouterKind.UniFi)) tasks.Add(UniFiAsync(web, ct));
         if (Use(RouterKind.OpenWrt)) tasks.Add(OpenWrtAsync(web, ct));
         if (Use(RouterKind.MikroTik)) tasks.Add(MikroTikAsync(web, ct));

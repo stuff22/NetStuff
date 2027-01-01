@@ -17,6 +17,7 @@
         </StackPanel>
 
         <Border Grid.Row="1" Style="{StaticResource Card}">
+            <StackPanel>
             <WrapPanel>
                 <StackPanel Margin="0,0,10,8">
                     <TextBlock Text="Bereich (CIDR, a-b oder Einzel-IP)" Style="{StaticResource Label}" />
@@ -34,6 +35,38 @@
                     <ui:Button x:Name="StopButton" Content="Stopp" Margin="8,0,0,0" MinWidth="90" Height="34" IsEnabled="False" Click="Stop_Click" />
                 </StackPanel>
             </WrapPanel>
+            <Expander x:Name="UniFiExpander" Header="UniFi-Anmeldung" Margin="0,2,0,0">
+                <StackPanel>
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,10,8">
+                            <TextBlock Text="Anmelden mit" Style="{StaticResource Label}" />
+                            <ComboBox x:Name="UniFiModeBox" Width="170" SelectedIndex="0" SelectionChanged="UniFiMode_Changed">
+                                <ComboBoxItem Content="API-Schlüssel" />
+                                <ComboBoxItem Content="Lokales Konto" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,8">
+                            <TextBlock Text="Konsole (leer = Gateway)" Style="{StaticResource Label}" />
+                            <ui:TextBox x:Name="UniFiAddressBox" Width="190" PlaceholderText="192.168.1.1" />
+                        </StackPanel>
+                        <StackPanel x:Name="UniFiUserPanel" Margin="0,0,10,8" Visibility="Collapsed">
+                            <TextBlock Text="Benutzername" Style="{StaticResource Label}" />
+                            <ui:TextBox x:Name="UniFiUserBox" Width="170" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,8">
+                            <TextBlock x:Name="UniFiSecretLabel" Text="API-Schlüssel" Style="{StaticResource Label}" />
+                            <PasswordBox x:Name="UniFiSecretBox" Width="260" Height="34" VerticalContentAlignment="Center" KeyDown="UniFiSecret_KeyDown" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,8">
+                            <ui:Button x:Name="UniFiLoginButton" Content="Anmelden" Height="34" Click="UniFiLogin_Click" />
+                            <ui:Button x:Name="UniFiLogoutButton" Content="Abmelden" Height="34" Margin="8,0,0,0" IsEnabled="False" Click="UniFiLogout_Click" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock x:Name="UniFiText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,4" Visibility="Collapsed" />
+                    <TextBlock x:Name="UniFiHelp" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Expander>
+            </StackPanel>
         </Border>
 
         <DockPanel Grid.Row="2" Margin="0,0,0,10">

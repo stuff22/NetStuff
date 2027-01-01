@@ -949,6 +949,66 @@ public static class CoreSelfTest
             return res.Summary;
         });
 
+        await T("UniFi: gespeicherte Anmeldung, Zertifikat, Seiten", async () =>
+        {
+            // Nachgebaute https-Konsole mit 450 Clients; mehr als 200 je Anfrage lehnt sie ab (wie in der Spezifikation)
+            string Answer(string path, string head)
+            {
+                if (path == "/") return "200|UniFi OS";
+                if (!head.Contains("X-API-KEY: KEY1", StringComparison.OrdinalIgnoreCase)) return "401|";
+                var u = new Uri("https://x" + path);
+                var q = u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split('=')).ToDictionary(p => p[0], p => int.Parse(p[1]));
+                int offset = q.GetValueOrDefault("offset"), limit = q.GetValueOrDefault("limit", 25);
+                if (limit > 200) return "400|";
+                string Page(IReadOnlyCollection<string> all) => $"200|{{\"offset\":{offset},\"limit\":{limit},\"totalCount\":{all.Count},\"data\":[{string.Join(",", all.Skip(offset).Take(limit))}]}}";
+                return u.AbsolutePath.Split("/v1/")[^1] switch
+                {
+                    "sites" => Page(new[] { "{\"id\":\"s1\"}" }),
+                    "sites/s1/clients" => Page(Enumerable.Range(0, 450).Select(i => $"{{\"name\":\"c{i}\",\"ipAddress\":\"10.1.{i / 250}.{i % 250 + 1}\",\"macAddress\":\"aa:bb:cc:00:{i / 256:x2}:{i % 256:x2}\"}}").ToList()),
+                    "sites/s1/devices" => Page(new[] { "{\"name\":\"AP\",\"ipAddress\":\"10.1.9.9\",\"macAddress\":\"aa:bb:cc:01:00:00\",\"model\":\"U7 Pro\"}" }),
+                    _ => "404|",
+                };
+            }
+            var before = Services.Ssh.SshVault.DeviceStore;
+            var mem = new MemorySecretStore();
+            Services.Ssh.SshVault.DeviceStore = mem;   // nie die echte Anmeldung des Nutzers anfassen
+            try
+            {
+                using var real = new FakeTlsConsole(Answer);
+                using var other = new FakeTlsConsole(Answer);   // gleiche Adresse, anderes Gerät
+
+                var (none, hint) = await UniFiLogin.TestAsync("127.0.0.1", "", "", default, real.Base);
+                if (none != null || !real.Requests.IsEmpty) throw new Exception("ohne Schlüssel: " + hint);
+                var (bad, rejected) = await UniFiLogin.TestAsync("127.0.0.1", "", "FALSCH", default, real.Base);
+                if (bad != null || rejected != L.T("UniFi: API-Schlüssel abgelehnt")) throw new Exception("falscher Schlüssel: " + rejected);
+
+                var (login, msg) = await UniFiLogin.TestAsync("127.0.0.1", "", " KEY1 ", default, real.Base);
+                if (login == null || login.CertSha256.Length != 64) throw new Exception("Anmeldung: " + msg);
+                login.Save();
+                if (UniFiLogin.Load() != login) throw new Exception("gespeicherte Anmeldung nicht lesbar");
+
+                var all = await RouterHosts.QueryAsync(System.Net.IPAddress.Loopback, "", "KEY1", "", default, kind: RouterKind.UniFi, webBase: real.Base, certPin: login.CertSha256);
+                if (all.Hosts.Count != 451 || all.Hosts["10.1.1.200"].Name != "c449" || all.Hosts["10.1.9.9"].Model != "U7 Pro") throw new Exception($"{all.Hosts.Count} von 451: {all.Summary}");
+
+                // Leeres Feld: gespeicherter Schlüssel gilt nur für dieselbe Adresse und dasselbe Zertifikat
+                if ((await UniFiLogin.TestAsync("127.0.0.1", "", "", default, real.Base)).Login == null) throw new Exception("gespeicherter Schlüssel nicht verwendet");
+                if ((await UniFiLogin.TestAsync("127.0.0.2", "", "", default, other.Base)).Login != null) throw new Exception("Schlüssel für andere Adresse verwendet");
+                var (foreign, changed) = await UniFiLogin.TestAsync("127.0.0.1", "", "", default, other.Base);
+                if (foreign != null || !changed.Contains(L.T("UniFi: Die Konsole hat ein anderes Zertifikat als bei der Anmeldung. Es wurde nichts gesendet. Nach einem Update oder Austausch der Konsole bitte den Schlüssel oder das Kennwort neu eintragen.")))
+                    throw new Exception("fremdes Zertifikat: " + changed);
+                if (!other.Requests.IsEmpty) throw new Exception("An das fremde Gerät wurde etwas gesendet");
+
+                var scan = new NetScanSettings();
+                if (!await login.ApplyAsync(scan, default) || scan.RouterCertSha256 != login.CertSha256 || scan.Router != "127.0.0.1" || scan.RouterKind != RouterKind.UniFi) throw new Exception("Scan-Einstellungen");
+                UniFiLogin.Delete();
+                if (UniFiLogin.Load() != null) throw new Exception("Abmelden löscht nicht");
+                mem.Save("unifi", new byte[] { 1, 2, 3 });
+                if (UniFiLogin.Load() != null) throw new Exception("beschädigte Anmeldung");
+                return "451 Einträge in Seiten zu 200; fremdes Zertifikat: nichts gesendet";
+            }
+            finally { Services.Ssh.SshVault.DeviceStore = before; }
+        });
+
         await T("OpenWrt (ubus)", async () =>
         {
             using var r = new FakeRouter();
@@ -1591,6 +1651,74 @@ internal sealed class Ctx(System.Net.HttpListenerRequest req, string body)
 {
     public string Body { get; } = body;
     public string Header(string n) => req.Headers[n] ?? "";
+}
+
+/// <summary>Geheimnisspeicher im Arbeitsspeicher für Tests.</summary>
+internal sealed class MemorySecretStore : Services.Ssh.ISecretStore
+{
+    private readonly Dictionary<string, byte[]> _d = new();
+    public byte[] Load(string name) => _d.GetValueOrDefault(name);
+    public void Save(string name, byte[] data) => _d[name] = data;
+    public void Delete(string name) => _d.Remove(name);
+}
+
+/// <summary>https-Server mit eigenem selbst signiertem Zertifikat; antwortet mit „Status|Inhalt“ und merkt sich jede Anfrage.</summary>
+internal sealed class FakeTlsConsole : IDisposable
+{
+    private readonly System.Net.Sockets.TcpListener _l = new(System.Net.IPAddress.Loopback, 0);
+    private readonly System.Security.Cryptography.X509Certificates.X509Certificate2 _cert;
+    private readonly Func<string, string, string> _answer;
+    public string Base { get; }
+    public System.Collections.Concurrent.ConcurrentQueue<string> Requests { get; } = new();
+
+    public FakeTlsConsole(Func<string, string, string> answer)
+    {
+        _answer = answer;
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        var req = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=UniFi Test", rsa,
+            System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+        using var made = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        _cert = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadPkcs12(
+            made.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pfx), null);
+        _l.Start();
+        Base = $"https://127.0.0.1:{((System.Net.IPEndPoint)_l.LocalEndpoint).Port}";
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                System.Net.Sockets.TcpClient c;
+                try { c = await _l.AcceptTcpClientAsync(); } catch { return; }
+                _ = Task.Run(() => ServeAsync(c));
+            }
+        });
+    }
+
+    private async Task ServeAsync(System.Net.Sockets.TcpClient c)
+    {
+        try
+        {
+            using var client = c;
+            using var tls = new System.Net.Security.SslStream(c.GetStream());
+            await tls.AuthenticateAsServerAsync(_cert);
+            var head = new StringBuilder();
+            var buf = new byte[4096];
+            while (!head.ToString().Contains("\r\n\r\n"))
+            {
+                int n = await tls.ReadAsync(buf);
+                if (n == 0) return;
+                head.Append(Encoding.ASCII.GetString(buf, 0, n));
+            }
+            Requests.Enqueue(head.ToString());
+            var parts = _answer(head.ToString().Split(' ')[1], head.ToString()).Split('|', 2);
+            var body = Encoding.UTF8.GetBytes(parts[1]);
+            await tls.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {parts[0]} X\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"));
+            await tls.WriteAsync(body);
+            await tls.ShutdownAsync();
+        }
+        catch { }   // abgebrochene Verbindung (Zertifikat abgelehnt) ist Teil des Tests
+    }
+
+    public void Dispose() { _l.Stop(); _cert.Dispose(); }
 }
 
 /// <summary>Kleiner HTTP-Server mit festen Antworten für die Router-API-Tests.</summary>
