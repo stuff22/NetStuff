@@ -81,11 +81,15 @@ public class NetScanSettings
     public string RouterPassword { get; set; } = "";
     /// <summary>Kennwort auch über http senden (OpenWrt/MikroTik ohne https). Standard: nein.</summary>
     public bool RouterAllowHttp { get; set; }
+    /// <summary>Erwartetes Zertifikat des Routers (SHA-256) bei gespeicherter Anmeldung; leer = jedes.</summary>
+    public string RouterCertSha256 { get; set; } = "";
     /// <summary>SNMP-Community für die ARP-Tabelle des Routers; leer = keine SNMP-Abfrage.</summary>
     public string SnmpCommunity { get; set; } = "";
 
     /// <summary>Ergebnis der Router-Abfrage für die Statuszeile (wird vom Scanner gesetzt).</summary>
     public string RouterSummary { get; set; } = "";
+    /// <summary>UniFi: Anmeldung hat geklappt (wird vom Scanner gesetzt).</summary>
+    public bool RouterLoggedIn { get; set; }
 }
 
 /// <summary>
@@ -126,7 +130,7 @@ public static class NetworkScanner
                 var r = router;
                 routerTask = Task.Run(async () =>
                 {
-                    try { return await RouterHosts.QueryAsync(r, s.RouterUser, s.RouterPassword, s.SnmpCommunity, ct, kind: s.RouterKind, allowHttp: s.RouterAllowHttp); }
+                    try { return await RouterHosts.QueryAsync(r, s.RouterUser, s.RouterPassword, s.SnmpCommunity, ct, kind: s.RouterKind, allowHttp: s.RouterAllowHttp, certPin: s.RouterCertSha256); }
                     catch (OperationCanceledException) { throw; }
                     catch { return null; }
                 }, ct);
@@ -203,6 +207,7 @@ public static class NetworkScanner
         // Hostliste/ARP-Tabelle des Routers: fehlende MACs und Namen ergänzen, aktive Geräte ohne Ping-Antwort aufnehmen
         var routerResult = await routerTask;
         s.RouterSummary = routerResult?.Summary ?? "";
+        s.RouterLoggedIn = routerResult?.LoggedIn == true;
         if (s.RouterSummary == "" && router != null && !Platform.HasArp)
             s.RouterSummary = L.F("Router {0} liefert keine MAC-Adressen (kein TR-064 – SNMP-Community eintragen?)", router);
         if (routerResult != null && routerResult.Hosts.Count > 0)

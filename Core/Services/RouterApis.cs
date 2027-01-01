@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using NetStuff.Infrastructure;
@@ -14,7 +15,7 @@ namespace NetStuff.Services;
 /// </summary>
 public static partial class RouterHosts
 {
-    internal sealed class WebApiContext(IPAddress router, string user, string password, string webBase, bool explicitKind, bool allowHttp, RouterHostResult result)
+    internal sealed class WebApiContext(IPAddress router, string user, string password, string webBase, bool explicitKind, bool allowHttp, string certPin, RouterHostResult result)
     {
         public IPAddress Router { get; } = router;
         public string User { get; } = user;
@@ -42,9 +43,18 @@ public static partial class RouterHosts
             {
                 UseProxy = false,
                 CookieContainer = new CookieContainer(),
-                ServerCertificateCustomValidationCallback = (_, _, _, _) => true,
+                ServerCertificateCustomValidationCallback = (_, cert, _, _) => AcceptCertificate(cert),
             };
             return new HttpClient(h) { Timeout = TimeSpan.FromSeconds(timeoutSec) };
+        }
+
+        /// <summary>Selbst signiert ist in Ordnung – aber mit gespeicherter Anmeldung muss es dasselbe Zertifikat sein wie damals.</summary>
+        private bool AcceptCertificate(System.Security.Cryptography.X509Certificates.X509Certificate2 cert)
+        {
+            var hash = cert == null ? "" : Convert.ToHexString(SHA256.HashData(cert.RawData));
+            var ok = string.IsNullOrEmpty(certPin) || hash.Equals(certPin, StringComparison.OrdinalIgnoreCase);
+            lock (Result) { Result.CertSha256 = hash; if (!ok) Result.CertChanged = true; }
+            return ok;
         }
 
         public void Note(string s) { lock (Result) Result.Notes.Add(s); }
@@ -87,24 +97,19 @@ public static partial class RouterHosts
             if (!home.Body.Contains("UniFi", StringComparison.OrdinalIgnoreCase)) return;
             if (!w.HasCredentials) { w.Note(L.T("UniFi OS erkannt – lokalen Benutzer oder API-Schlüssel eintragen")); return; }
 
-                        if (w.User == "")
+            if (w.User == "")
             {
-                // API-Schlüssel (UniFi Network 9+: Einstellungen → Control Plane → Integrationen)
+                // Offizielle Network-API mit API-Schlüssel (developer.ui.com)
+                if (w.Password.Any(ch => ch is <= ' ' or > '~')) { w.Note(L.T("UniFi: API-Schlüssel abgelehnt")); return; }   // in einer Kopfzeile nicht erlaubt
                 http.DefaultRequestHeaders.Add("X-API-KEY", w.Password);
-                var sites = await SendAsync(http, new HttpRequestMessage(HttpMethod.Get, w.Https("/proxy/network/integration/v1/sites")), ct);
-                if (sites.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) { w.Note(L.T("UniFi: API-Schlüssel abgelehnt")); return; }
-                using var sdoc = TryJson(sites.Body);
-                foreach (var site in Arr(sdoc?.RootElement ?? default, "data"))
+                const string api = "/proxy/network/integration/v1/sites";
+                foreach (var site in await UniFiListAsync(http, w.Https(api), ct))
                 {
                     var id = Str(site, "id");
-                    var clients = await SendAsync(http, new HttpRequestMessage(HttpMethod.Get, w.Https($"/proxy/network/integration/v1/sites/{id}/clients?limit=1000")), ct);
-                    using (var cdoc = TryJson(clients.Body))
-                        foreach (var c in Arr(cdoc?.RootElement ?? default, "data"))
-                            Add(w.Result, Str(c, "ipAddress"), Str(c, "macAddress"), Str(c, "name"), true, "UniFi");
-                    var devices = await SendAsync(http, new HttpRequestMessage(HttpMethod.Get, w.Https($"/proxy/network/integration/v1/sites/{id}/devices?limit=500")), ct);
-                    using (var ddoc = TryJson(devices.Body))
-                        foreach (var d in Arr(ddoc?.RootElement ?? default, "data"))
-                            Add(w.Result, Str(d, "ipAddress"), Str(d, "macAddress"), Str(d, "name"), true, "UniFi", Str(d, "model"));
+                    foreach (var c in await UniFiListAsync(http, w.Https($"{api}/{id}/clients"), ct))
+                        Add(w.Result, Str(c, "ipAddress"), Str(c, "macAddress"), Str(c, "name"), true, "UniFi");
+                    foreach (var d in await UniFiListAsync(http, w.Https($"{api}/{id}/devices"), ct))
+                        Add(w.Result, Str(d, "ipAddress"), Str(d, "macAddress"), Str(d, "name"), true, "UniFi", Str(d, "model"));
                 }
             }
             else
@@ -145,10 +150,45 @@ public static partial class RouterHosts
                             Add(w.Result, Str(d, "ip"), Str(d, "mac"), Str(d, "name"), true, "UniFi", Str(d, "model"), Str(d, "serial"));
                 }
             }
+            w.Result.LoggedIn = true;
             w.Note(L.F("UniFi: {0} Einträge", Count(w.Result, "UniFi")));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) { if (w.Explicit) w.Note("UniFi: " + NetUtil.ErrorText(ex)); }
+        catch (UniFiApiException ex)
+        {
+            w.Note(ex.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                ? L.T("UniFi: API-Schlüssel abgelehnt")
+                : L.F("UniFi: Die Konsole antwortet mit Fehler {0}", (int)ex.Status));
+        }
+        catch (Exception ex)
+        {
+            if (w.Result.CertChanged)
+                w.Note(L.T("UniFi: Die Konsole hat ein anderes Zertifikat als bei der Anmeldung. Es wurde nichts gesendet. Nach einem Update oder Austausch der Konsole bitte den Schlüssel oder das Kennwort neu eintragen."));
+            else if (w.Explicit) w.Note("UniFi: " + NetUtil.ErrorText(ex));
+        }
+    }
+
+    private sealed class UniFiApiException(HttpStatusCode status) : Exception("HTTP " + (int)status)
+    {
+        public HttpStatusCode Status { get; } = status;
+    }
+
+    /// <summary>Ganze Liste der Network-API seitenweise lesen (höchstens 200 Einträge je Anfrage erlaubt).</summary>
+    private static async Task<List<JsonElement>> UniFiListAsync(HttpClient http, string url, CancellationToken ct)
+    {
+        const int pageSize = 200;
+        var all = new List<JsonElement>();
+        while (all.Count < 50_000)
+        {
+            var r = await SendAsync(http, new HttpRequestMessage(HttpMethod.Get, $"{url}?offset={all.Count}&limit={pageSize}"), ct);
+            if (r.Status != HttpStatusCode.OK) throw new UniFiApiException(r.Status);
+            using var doc = JsonDocument.Parse(r.Body);
+            var page = Arr(doc.RootElement, "data").Select(e => e.Clone()).ToList();
+            all.AddRange(page);
+            bool more = int.TryParse(Str(doc.RootElement, "totalCount"), out var total) ? all.Count < total : page.Count == pageSize;
+            if (page.Count == 0 || !more) break;
+        }
+        return all;
     }
 
     /* ------------------------------------------------------------------ OpenWrt (ubus über HTTP) */

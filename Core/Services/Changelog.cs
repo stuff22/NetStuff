@@ -34,6 +34,8 @@ public static class Changelog
                 "Läuft die Überwachung, zeigt ein Symbol neben der Uhr mit einem farbigen Punkt, ob alles erreichbar ist. Auf Wunsch läuft die Überwachung weiter, wenn Sie das Fenster schließen, und beginnt beim Start von Net-Stuff von selbst. Beide Häkchen finden Sie im Reiter „Meldungen und Start“.", On.Windows),
             new ChangeEntry("Überwachung läuft in der Menüleiste weiter",
                 "Läuft die Überwachung, zeigt ein Symbol in der Menüleiste mit einem farbigen Punkt, ob alles erreichbar ist. Auf Wunsch läuft die Überwachung weiter, wenn Sie das Fenster schließen, und beginnt beim Start von Net-Stuff von selbst. Beide Häkchen finden Sie im Reiter „Meldungen und Start“.", On.Mac),
+            new ChangeEntry("Netzwerkscanner: UniFi-Anmeldung",
+                "Im Netzwerkscanner unter „UniFi-Anmeldung“ mit einem API-Schlüssel oder einem lokalen Konto anmelden: Der Scan übernimmt dann Gerätenamen, MAC-Adressen und Modelle aus Ihrer UniFi-Konsole. Net-Stuff liest nur. Die Anmeldung liegt verschlüsselt in Ihrem Windows-Konto und wird nur an genau diese Konsole gesendet.", On.Windows),
             new ChangeEntry("Sprachsteuerung (Strg+Umschalt+K)",
                 "Mikrofonknopf drücken und sagen, was Sie wollen: „ping Fritzbox“, „Netzwerk scannen“, „Zertifikat it-stuff punkt at“ oder eine IP-Adresse wie „zehn punkt null punkt null punkt eins“. Net-Stuff kennt Ihre Favoriten, SSH-Hosts, überwachten Geräte und zuletzt verwendeten Adressen. Der Befehl erscheint zuerst im Eingabefeld und startet erst mit Enter. Die Erkennung läuft vollständig auf Ihrem PC.", On.Windows),
             new ChangeEntry("Sprachsteuerung",
