@@ -37,6 +37,9 @@ public static class UiOptions
     /// <summary>Test: Beschriftungen für Screenreader prüfen und Ergebnis in diese Datei schreiben, dann beenden („--a11y datei.txt“).</summary>
     public static string A11y { get; private set; }
 
+    /// <summary>Zu --command: sofort zuhören („--listen --wav datei.wav“ spielt unter Windows eine Aufnahme statt des Mikrofons ein).</summary>
+    public static bool Listen { get; private set; }
+
     /// <summary>Zu --a11y: Speicher-Checker auslassen, weil er alle Laufwerke abfragt („--nodrives“, z. B. bei einer defekten Festplatte).</summary>
     public static bool NoDrives { get; private set; }
 
@@ -55,6 +58,7 @@ public static class UiOptions
         DataDir = Arg("--datadir");
         Cloud = Arg("--cloud");
         Command = Arg("--command");
+        Listen = args.Contains("--listen");
         A11y = Arg("--a11y");
         Touch = args.Contains("--touch");
         NoDrives = args.Contains("--nodrives");

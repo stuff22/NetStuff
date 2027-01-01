@@ -49,6 +49,11 @@
          Unicast direkt beim Gerät (UDP 5353), nicht über die Bonjour-API – daher ist kein NSBonjourServices nötig. -->
     <key>NSLocalNetworkUsageDescription</key>
     <string>Net-Stuff checks devices and services on your local network (ping, network scanner, port scan, SNMP, Wake-on-LAN) and asks routers and devices for their name, model, serial number and MAC address (Bonjour/mDNS, UPnP).</string>
+    <!-- Sprachsteuerung der Befehlszeile (IosSpeechRecognizer), nur auf dem Gerät -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Net-Stuff listens only after you tap the microphone button, to understand a spoken command such as “ping router”. Recordings are not stored.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Net-Stuff turns your spoken command into text. Recognition runs entirely on this device; nothing is sent to Apple or anyone else.</string>
     <!-- Kopierte Websites, Berichte und Exporte in der Dateien-App sichtbar machen -->
     <key>UIFileSharingEnabled</key>
     <true/>

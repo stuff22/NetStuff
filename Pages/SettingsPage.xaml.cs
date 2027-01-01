@@ -33,7 +33,7 @@ public partial class SettingsPage : ToolPage
         AboutText.Text = L.F("Version {0}", typeof(App).Assembly.GetName().Version?.ToString(3)) + "\n"
                          + L.T("Das Schweizer Taschenmesser für Netzwerktechniker.") + "\n"
                          + ExternalServices.Text + "\n"
-                         + L.T("Bibliotheken: WPF-UI, DnsClient.NET, SharpSnmpLib, MetadataExtractor, SSH.NET, Microsoft WebView2, Windows Community Toolkit.");
+                         + L.T("Bibliotheken: WPF-UI, DnsClient.NET, SharpSnmpLib, MetadataExtractor, SSH.NET, MailKit, Microsoft WebView2, Windows Community Toolkit.");
         _loading = false;
     }
 

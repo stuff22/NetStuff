@@ -169,7 +169,24 @@ public partial class MainWindow : FluentWindow
                 if (!Environment.GetCommandLineArgs().Contains("--datadir") && Services.Changelog.ShouldShowAfterUpdate()) Open("news");
             }
         };
-        Closing += (_, _) => { foreach (var t in _tabs) t.Page.OnClosing(); };
+        _tray = new TrayIcon(this);
+        Loaded += (_, _) => { if (!TrayInstance.Exists) Services.MonitorService.AutoStart(); _tray.Update(); };
+        Closing += (_, e) =>
+        {
+            // Laufende Tests enden in jedem Fall; nur die Überwachung darf im Infobereich weiterlaufen
+            foreach (var t in _tabs) t.Page.OnClosing();
+            if (!App.Headless && _tray.HideInstead()) e.Cancel = true;
+        };
+    }
+
+    private readonly TrayIcon _tray;
+
+    /// <summary>Vor dem Beenden: Verlauf sichern und Symbol entfernen (sonst bleibt es im Infobereich stehen, bis man darüberfährt).</summary>
+    public void Leave()
+    {
+        _tray.Exiting = true;
+        Services.MonitorService.Flush();
+        _tray.Dispose();
     }
 
     public string TitleOf(string key) => _items.FirstOrDefault(i => i.Key == key)?.Title ?? key;
@@ -423,10 +440,25 @@ public partial class MainWindow : FluentWindow
             OpenCommands();
             return;
         }
+        if (e.Key == Key.K && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            SpeakCommand();
+            return;
+        }
         base.OnPreviewKeyDown(e);
     }
 
     private void Command_Click(object sender, RoutedEventArgs e) => OpenCommands();
+
+    private void Speak_Click(object sender, RoutedEventArgs e) => SpeakCommand();
+
+    /// <summary>Befehlszeile öffnen und gleich zuhören.</summary>
+    private void SpeakCommand()
+    {
+        OpenCommands();
+        _commands?.ToggleListening();
+    }
 
     private void OpenCommands(string text = "")
     {
@@ -537,6 +569,7 @@ public partial class MainWindow : FluentWindow
         if (command != null) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
         {
             OpenCommands(command);
+            if (args.Contains("--listen")) _commands.ToggleListening();   // Test: zusammen mit --wav datei.wav
             if (args.Contains("--run") && Arg("--page") == null) _commands.Choose();   // ersten Vorschlag ausführen
         }));
 
@@ -547,6 +580,7 @@ public partial class MainWindow : FluentWindow
         var p = Open(page);
         if (p == null) return false;
         if (param != null) p.SetPrimaryTarget(param);
+        if (int.TryParse(Arg("--tab"), out var tabNo) && p.FindName("Tabs") is TabControl tc) tc.SelectedIndex = tabNo;   // Test: Reiter wählen
         if (args.Contains("--run"))
         {
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };

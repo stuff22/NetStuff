@@ -4,10 +4,17 @@
             xmlns:s="using:NetStuff.Services"
             xmlns:c="using:NetStuff.Ui.Controls"
             x:Class="NetStuff.Ui.Views.MonitorView">
-    <Grid RowDefinitions="Auto,Auto,Auto,3*,Auto,2*">
+    <l:ToolView.Styles>
+        <Style Selector="TabControl#Tabs > TabItem">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="10,0" />
+        </Style>
+    </l:ToolView.Styles>
+    <Grid RowDefinitions="Auto,Auto,Auto,*,12,*">
         <StackPanel>
             <TextBlock Classes="PageTitle" Text="{l:T 'Überwachung'}" />
-            <TextBlock Classes="PageSubtitle" Text="{l:T 'Prüft Hosts und Dienste dauerhaft im Hintergrund (Ping, TCP-Port, HTTP, DNS, TLS-Zertifikat) und meldet Ausfälle als Mitteilung – auch wenn ein anderes Werkzeug geöffnet ist.'}" />
+            <TextBlock Classes="PageSubtitle" Text="{l:T 'Prüft Hosts und Dienste dauerhaft im Hintergrund (Ping, TCP-Port, HTTP, DNS, TLS-Zertifikat) und meldet Ausfälle als Mitteilung, E-Mail oder Webhook – auch wenn ein anderes Werkzeug geöffnet ist.'}" />
         </StackPanel>
 
         <Border Grid.Row="1" Classes="Card">
@@ -71,34 +78,117 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="140" />
+                    <DataGridTextColumn Header="{l:T '24 Stunden'}" Binding="{Binding Availability}" Width="115" />
+                    <DataGridTextColumn Header="{l:T '30 Tage'}" Binding="{Binding AvailabilityMonth}" Width="95" />
                     <DataGridTextColumn Header="{l:T 'Typ'}" Binding="{Binding Type}" l:Responsive.Priority="2" Width="70" />
                     <DataGridTextColumn Header="{l:T 'Ziel'}" Binding="{Binding Display}" Width="170" />
                     <DataGridTextColumn Header="{l:T 'Letztes Ergebnis'}" Binding="{Binding LastValue}" Width="260" />
-                    <DataGridTextColumn Header="{l:T 'Verfügbarkeit'}" Binding="{Binding Availability}" Width="115" />
                     <DataGridTextColumn Header="{l:T 'Geprüft'}" Binding="{Binding LastCheck}" l:Responsive.Priority="2" Width="90" />
                     <DataGridTextColumn Header="{l:T 'Seit'}" Binding="{Binding Since}" l:Responsive.Priority="1" Width="110" />
                 </DataGrid.Columns>
             </DataGrid>
             <Border Grid.Column="2" Classes="Card" Margin="0" Padding="8" MinHeight="200">
-                <c:LineChart x:Name="Chart" MaxPoints="120" />
+                <Grid RowDefinitions="Auto,*">
+                    <ComboBox x:Name="RangeBox" MinWidth="150" HorizontalAlignment="Right" AutomationProperties.Name="{l:T 'Zeitraum'}" SelectionChanged="RangeBox_SelectionChanged" />
+                    <c:LineChart Grid.Row="1" x:Name="Chart" MaxPoints="120" MinHeight="160" />
+                </Grid>
             </Border>
         </Grid>
 
-        <TextBlock Grid.Row="4" Text="{l:T 'Ereignisprotokoll'}" FontSize="16" FontWeight="SemiBold" Margin="2,12,0,6" />
-        <DataGrid Grid.Row="5" x:Name="EventGrid" x:DataType="s:MonitorEvent" HeadersVisibility="Column">
-            <DataGrid.Columns>
-                <DataGridTemplateColumn Header="" Width="32">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="s:MonitorEvent">
-                            <TextBlock Text="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelGlyph}}" Foreground="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelBrush}}"
-                                       FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="{l:T 'Zeit'}" Binding="{Binding TimeText}" Width="140" />
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" />
-                <DataGridTextColumn Header="{l:T 'Ereignis'}" Binding="{Binding Message}" Width="*" MinWidth="200" />
-            </DataGrid.Columns>
-        </DataGrid>
+        <TabControl Grid.Row="5" x:Name="Tabs">
+            <TabItem Header="{l:T 'Ereignisprotokoll'}">
+                <DataGrid x:Name="EventGrid" x:DataType="s:MonitorEvent" HeadersVisibility="Column">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="" Width="32">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="s:MonitorEvent">
+                                    <TextBlock Text="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelGlyph}}" Foreground="{ReflectionBinding Level, Converter={x:Static l:Palette.LevelBrush}}"
+                                               FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="{l:T 'Zeit'}" Binding="{Binding TimeText}" Width="140" />
+                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" />
+                        <DataGridTextColumn Header="{l:T 'Ereignis'}" Binding="{Binding Message}" Width="*" MinWidth="200" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+
+            <TabItem Header="{l:T 'Ausfälle'}">
+                <Grid RowDefinitions="Auto,*" Margin="0,8,0,0">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <TextBlock x:Name="OutageText" Classes="Status" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button Grid.Column="1" Content="{l:T 'Als CSV speichern …'}" Click="Export_Click" />
+                    </Grid>
+                    <DataGrid Grid.Row="1" x:Name="OutageGrid" x:DataType="s:MonitorOutage" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="160" />
+                            <DataGridTextColumn Header="{l:T 'Beginn'}" Binding="{Binding StartText}" SortMemberPath="Start" Width="180" />
+                            <DataGridTextColumn Header="{l:T 'Ende'}" Binding="{Binding EndText}" SortMemberPath="End" Width="280" />
+                            <DataGridTextColumn Header="{l:T 'Dauer'}" Binding="{Binding DurationText}" SortMemberPath="Duration" Width="130" />
+                            <DataGridTextColumn Header="{l:T 'Ursache'}" Binding="{Binding Reason}" Width="*" MinWidth="200" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="{l:T 'Meldungen und Start'}">
+                <ScrollViewer Padding="0,8,12,8">
+                    <StackPanel MaxWidth="900" HorizontalAlignment="Left" Spacing="4">
+                        <TextBlock x:Name="BackgroundHint" Classes="Status" TextWrapping="Wrap" IsVisible="False"
+                                   Text="{l:T 'iPhone und iPad halten Apps im Hintergrund an: Überwacht und gemeldet wird nur, solange Net-Stuff im Vordergrund ist.'}" />
+                        <CheckBox x:Name="AutoStartBox" IsCheckedChanged="Option_Click"><TextBlock TextWrapping="Wrap" Text="{l:T 'Überwachung beim Start von Net-Stuff beginnen'}" /></CheckBox>
+                        <CheckBox x:Name="TrayBox" IsCheckedChanged="Option_Click"><TextBlock TextWrapping="Wrap" Text="{l:T 'Fenster schließen: laufende Überwachung in der Menüleiste weiterführen'}" /></CheckBox>
+
+                        <CheckBox x:Name="WebhookBox" Content="{l:T 'Meldung an einen Webhook senden'}" Margin="0,8,0,0" />
+                        <StackPanel IsVisible="{ReflectionBinding IsChecked, ElementName=WebhookBox}" Spacing="4">
+                            <TextBox x:Name="WebhookUrlBox" PlaceholderText="https://…" AutomationProperties.Name="Webhook" />
+                            <TextBlock Classes="Status" TextWrapping="Wrap"
+                                       Text="{l:T 'Microsoft Teams, Slack, Discord und ntfy werden an der Adresse erkannt; alle anderen (Home Assistant, n8n, eigene Skripte) erhalten die Meldung als JSON.'}" />
+                        </StackPanel>
+
+                        <CheckBox x:Name="MailBox" Content="{l:T 'Meldung per E-Mail senden'}" Margin="0,8,0,0" />
+                        <StackPanel IsVisible="{ReflectionBinding IsChecked, ElementName=MailBox}" Spacing="4">
+                            <WrapPanel ItemSpacing="12" LineSpacing="8">
+                                <StackPanel>
+                                    <TextBlock Classes="Label" Text="{l:T 'Postausgangsserver (SMTP)'}" />
+                                    <TextBox x:Name="SmtpHostBox" Width="240" PlaceholderText="smtp.example.com" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Classes="Label" Text="Port" />
+                                    <NumericUpDown x:Name="SmtpPortBox" Value="587" Minimum="1" Maximum="65535" FormatString="0" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Classes="Label" Text="{l:T 'Benutzername'}" />
+                                    <TextBox x:Name="SmtpUserBox" Width="220" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Classes="Label" Text="{l:T 'Kennwort'}" />
+                                    <TextBox x:Name="SmtpPasswordBox" Width="220" PasswordChar="●" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Classes="Label" Text="{l:T 'Absender'}" />
+                                    <TextBox x:Name="MailFromBox" Width="240" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Classes="Label" Text="{l:T 'Empfänger (mehrere mit Komma)'}" />
+                                    <TextBox x:Name="MailToBox" Width="300" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <TextBlock Classes="Status" TextWrapping="Wrap" Text="{l:T 'Verschlüsselung: Port 465 mit TLS, sonst STARTTLS. Mit Kennwort sendet Net-Stuff nur verschlüsselt.'}" />
+                            <TextBlock x:Name="PasswordHint" Classes="Status" TextWrapping="Wrap"
+                                       Text="{l:T 'Das Kennwort gilt nur, bis Net-Stuff beendet wird – auf diesem Gerät gibt es keinen geschützten Speicher dafür.'}" />
+                        </StackPanel>
+
+                        <CheckBox x:Name="WarningsBox" Margin="0,8,0,0"><TextBlock TextWrapping="Wrap" Text="{l:T 'Auch Warnungen melden (z. B. Zertifikat läuft bald ab)'}" /></CheckBox>
+                        <WrapPanel ItemSpacing="8" LineSpacing="8" Margin="0,8,0,0">
+                            <Button Content="{l:T 'Meldungen speichern'}" Click="SaveAlerts_Click" />
+                            <Button x:Name="TestButton" Content="{l:T 'Testmeldung senden'}" Click="TestAlerts_Click" />
+                        </WrapPanel>
+                        <SelectableTextBlock x:Name="AlertText" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
     </Grid>
 </l:ToolView>

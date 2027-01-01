@@ -16,6 +16,7 @@ public static class WindowsPlatform
         Platform.Arp = new SendArpResolver();
         Platform.Lldp = new PktmonLldpSource();
         Platform.Wlan = new WindowsWlanScanner();
+        Platform.Speech = new WindowsSpeechRecognizer();
         Services.Ssh.SshVault.DeviceStore = new DpapiSecretStore();
     }
 }

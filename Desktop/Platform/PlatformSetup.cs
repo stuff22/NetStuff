@@ -26,6 +26,11 @@ internal static class PlatformSetup
             NetStuff.Platform.Arp = new NetStuff.Platforms.Windows.SendArpResolver();
             NetStuff.Platform.Wlan = new NetStuff.Platforms.Windows.WindowsWlanScanner();
             NetStuff.Platform.Lldp = new NetStuff.Platforms.Windows.PktmonLldpSource();
+#if SAPI
+            var args = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(args, "--wav") is var i and >= 0 && i + 1 < args.Length) NetStuff.Platforms.Windows.WindowsSpeechRecognizer.TestWav = args[i + 1];
+            NetStuff.Platform.Speech = new NetStuff.Platforms.Windows.WindowsSpeechRecognizer();
+#endif
         }
     }
 }

@@ -6,7 +6,7 @@ using NetStuff.Ui.Infrastructure;
 
 namespace NetStuff.Ui.Controls;
 
-/// <summary>Einfaches Liniendiagramm für Zeitreihen (null = Paketverlust) – Gegenstück zum WPF-LineChart.</summary>
+/// <summary>Einfaches Liniendiagramm für Zeitreihen (null = Paketverlust, NaN = nicht gemessen) – Gegenstück zum WPF-LineChart.</summary>
 public class LineChart : Control
 {
     public class Series
@@ -20,6 +20,9 @@ public class LineChart : Control
     public int MaxPoints { get; set; } = 120;
     public string Unit { get; set; } = "ms";
     public bool ShowLoss { get; set; } = true;
+    /// <summary>Beschriftung der Zeitachse links und rechts (leer = keine).</summary>
+    public string FromLabel { get; set; } = "";
+    public string ToLabel { get; set; } = "";
 
     public LineChart()
     {
@@ -35,7 +38,7 @@ public class LineChart : Control
         new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, size, brush);
 
     protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Infrastructure.DescribedPeer(this, () => 
-        L.T("Diagramm") + ": " + string.Join(", ", SeriesList.Select(s => $"{s.Name} {(s.Values.Count > 0 && s.Values[^1] is { } v ? $"{v:0.#} {Unit}" : "–")}")));
+        L.T("Diagramm") + ": " + string.Join(", ", SeriesList.Select(s => $"{s.Name} {(s.Values.Count > 0 && s.Values[^1] is { } v && !double.IsNaN(v) ? $"{v:0.#} {Unit}" : "–")}")));
 
     public override void Render(DrawingContext dc)
     {
@@ -71,6 +74,7 @@ public class LineChart : Control
             var pts = s.Values.Skip(Math.Max(0, s.Values.Count - MaxPoints)).ToList();
             double offset = (MaxPoints - pts.Count) * step;
             var pen = new Pen(new SolidColorBrush(s.Color), 1.8, lineJoin: PenLineJoin.Round);
+            bool Has(int i) => i >= 0 && i < pts.Count && pts[i] is { } n && !double.IsNaN(n);
             var geo = new StreamGeometry();
             using (var ctx = geo.Open())
             {
@@ -78,6 +82,14 @@ public class LineChart : Control
                 for (int i = 0; i < pts.Count; i++)
                 {
                     double x = left + offset + i * step;
+                    if (pts[i] is double.NaN)
+                    {
+                        if (open) { ctx.EndFigure(false); open = false; }
+                        continue;
+                    }
+                    // ein einzelner Wert zwischen Lücken wäre als Linie unsichtbar
+                    if (pts[i] is { } single && !Has(i - 1) && !Has(i + 1))
+                        dc.DrawEllipse(pen.Brush, null, new Point(x, top + ph - ph * Math.Min(single, yMax) / yMax), 2.5, 2.5);
                     if (pts[i] is double v)
                     {
                         var p = new Point(x, top + ph - ph * Math.Min(v, yMax) / yMax);
@@ -94,6 +106,10 @@ public class LineChart : Control
             }
             dc.DrawGeometry(null, pen, geo);
         }
+
+        dc.DrawText(Text(FromLabel, 11, axis), new Point(left, top + ph + 4));
+        var to = Text(ToLabel, 11, axis);
+        dc.DrawText(to, new Point(left + pw - to.Width, top + ph + 4));
 
         double lx = left;
         foreach (var s in SeriesList)

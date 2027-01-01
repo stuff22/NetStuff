@@ -49,6 +49,11 @@ public class AppSettings
     /// <summary>Übersicht: öffentliche IP und Provider beim Öffnen automatisch abfragen (ipify.org, ip-api.com). Standard: nur auf Knopfdruck.</summary>
     public bool AutoPublicInfo { get; set; }
 
+    /// <summary>Überwachung beim Start von Net-Stuff automatisch beginnen.</summary>
+    public bool MonitorAutoStart { get; set; }
+    /// <summary>Windows: Fenster schließen lässt eine laufende Überwachung im Infobereich weiterlaufen.</summary>
+    public bool MonitorTray { get; set; }
+
     /// <summary>Net-Stuff-Ordner im Cloud-Laufwerk. null = noch nicht entschieden (automatisch suchen), "" = nur auf diesem Gerät.</summary>
     public string CloudFolder { get; set; }
     /// <summary>Anzeigename des Cloud-Laufwerks („OneDrive (Firma)“, „iCloud Drive“ …).</summary>

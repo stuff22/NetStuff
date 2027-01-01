@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
     <RootNamespace>NetStuff.Desktop</RootNamespace>
     <AssemblyName>NetStuff</AssemblyName>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <!-- Vorab kompilieren: startet rund 40 % schneller, die App wird dafür rund 27 MB größer (gemessen unter Windows) -->
     <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
     <ApplicationIcon Condition="Exists('..\Assets\netstuff.ico')">..\Assets\netstuff.ico</ApplicationIcon>
@@ -29,6 +29,15 @@
     <Compile Include="..\Platform\Windows\WindowsWlanScanner.cs" Link="Platform\Windows\WindowsWlanScanner.cs" />
     <Compile Include="..\Platform\Windows\SendArpResolver.cs" Link="Platform\Windows\SendArpResolver.cs" />
     <Compile Include="..\Platform\Windows\PktmonLldpSource.cs" Link="Platform\Windows\PktmonLldpSource.cs" />
+  </ItemGroup>
+
+  <!-- Sprachsteuerung: System.Speech gibt es nur unter Windows, daher nur beim Bauen unter Windows (für Tests der Oberfläche) -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <DefineConstants>$(DefineConstants);SAPI</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <PackageReference Include="System.Speech" Version="10.0.16" />
+    <Compile Include="..\Platform\Windows\WindowsSpeechRecognizer.cs" Link="Platform\Windows\WindowsSpeechRecognizer.cs" />
   </ItemGroup>
 
   <ItemGroup>

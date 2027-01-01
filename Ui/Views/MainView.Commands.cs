@@ -14,11 +14,21 @@ namespace NetStuff.Ui.Views;
 public partial class MainView
 {
     private IReadOnlyList<NamedTarget> _commandTargets = [];
+    private CancellationTokenSource _listening;
+    private bool _settingCommand;
 
     private void InitCommands()
     {
         ToolTip.SetTip(CommandButton, L.T("Befehl eingeben") + (OperatingSystem.IsMacOS() ? " (⌘K)" : OperatingSystem.IsIOS() ? "" : L.T(" (Strg+K)")));
         CommandBox.TextChanged += (_, _) => RefreshCommands();
+        // Nur echte Eingaben brechen das Zuhören ab: TextChanged kommt in Avalonia verzögert, daher am Text erkennen
+        CommandBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextBox.TextProperty || _settingCommand) return;
+            _listening?.Cancel();
+            ShowSpeech("");
+        };
+        ToolTip.SetTip(MicButton, L.T("Befehl sprechen") + (OperatingSystem.IsMacOS() ? " (⌘⇧K)" : OperatingSystem.IsIOS() ? "" : L.T(" (Strg+Umschalt+K)")));
         // Tunnel: Pfeiltasten und Enter gehen an die Liste, der Cursor bleibt im Textfeld
         CommandBox.AddHandler(KeyDownEvent, CommandBox_KeyDown, RoutingStrategies.Tunnel);
         CommandList.Tapped += (_, _) => RunSelectedCommand();
@@ -28,7 +38,15 @@ public partial class MainView
     private void OnCommandShortcut(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.K) return;
-        bool shortcut = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() ? e.KeyModifiers == KeyModifiers.Meta : e.KeyModifiers == KeyModifiers.Control;
+        var command = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        if (e.KeyModifiers == (command | KeyModifiers.Shift) && SpeechInput.IsAvailable)
+        {
+            e.Handled = true;
+            if (!CommandLayer.IsVisible) OpenCommands();
+            if (CommandLayer.IsVisible) ToggleListening();
+            return;
+        }
+        bool shortcut = e.KeyModifiers == command;
         // Strg+K gehört im SSH-Terminal der Shell (Zeile bis zum Ende löschen)
         if (!shortcut || (e.KeyModifiers == KeyModifiers.Control && e.Source is Controls.TerminalView)) return;
         e.Handled = true;
@@ -44,13 +62,65 @@ public partial class MainView
         _commandTargets = CommandLine.LoadTargets();
         CommandCard.Margin = _compact ? new(10, 10, 10, 10) : new(24, 70, 24, 24);
         CommandLayer.IsVisible = true;
-        CommandBox.Text = text;
-        CommandBox.CaretIndex = text.Length;
+        MicButton.IsVisible = SpeechInput.IsAvailable;
+        SetCommand(text);
+        ShowSpeech("");
         RefreshCommands();
         Dispatcher.UIThread.Post(() => CommandBox.Focus());
     }
 
-    private void CloseCommands() => CommandLayer.IsVisible = false;
+    private void CloseCommands()
+    {
+        _listening?.Cancel();
+        CommandLayer.IsVisible = false;
+    }
+
+    /* ------------------------------------------------------------------ Sprachsteuerung */
+
+    private void Mic_Click(object sender, RoutedEventArgs e) => ToggleListening();
+
+    /// <summary>Zuhören beginnen; läuft es schon, abbrechen. Der Befehl wird nur eingetragen – gestartet wird er mit Enter oder Antippen.</summary>
+    public async void ToggleListening()
+    {
+        if (_listening != null) { _listening.Cancel(); return; }
+        if (!SpeechInput.IsAvailable) return;
+        using var cts = _listening = new CancellationTokenSource();
+        SetCommand("");
+        ShowSpeech(L.T("Ich höre zu … zum Beispiel „ping fritzbox“"));
+        MicIcon.Foreground = new SolidColorBrush(Palette.Bad);
+        try
+        {
+            var tools = Tools.Visible.Where(t => t.Create != null).ToDictionary(t => t.Key, t => t.Title);
+            var (text, message) = await SpeechInput.ListenAsync(SpeechInput.Vocabulary(tools, _commandTargets),
+                p => Dispatcher.UIThread.Post(() => { if (_listening == cts && !cts.IsCancellationRequested) SetCommand(p); }), cts.Token);
+            if (text == null) { ShowSpeech(""); return; }
+            SetCommand(text);
+            RefreshCommands();
+            ShowSpeech(CommandList.ItemCount > 0 || text == "" ? message : "");
+        }
+        finally
+        {
+            _listening = null;
+            MicIcon.ClearValue(Avalonia.Controls.Primitives.TemplatedControl.ForegroundProperty);
+            // am iPhone nicht fokussieren: die Bildschirmtastatur würde die Vorschläge verdecken
+            if (CommandLayer.IsVisible && !OperatingSystem.IsIOS()) CommandBox.Focus();
+        }
+    }
+
+    private void SetCommand(string text)
+    {
+        _settingCommand = true;
+        CommandBox.Text = text;
+        CommandBox.CaretIndex = text.Length;
+        _settingCommand = false;
+    }
+
+    private void ShowSpeech(string text)
+    {
+        SpeechText.Text = text;
+        SpeechText.IsVisible = text != "";
+        CommandEmpty.IsVisible = CommandList.ItemCount == 0 && text == "";
+    }
 
     private void RefreshCommands()
     {
@@ -67,7 +137,7 @@ public partial class MainView
             CommandList.Items.Add(entry);
         }
         CommandList.SelectedIndex = CommandList.ItemCount > 0 ? 0 : -1;
-        CommandEmpty.IsVisible = CommandList.ItemCount == 0;
+        CommandEmpty.IsVisible = CommandList.ItemCount == 0 && !SpeechText.IsVisible;
     }
 
     private void CommandBox_KeyDown(object sender, KeyEventArgs e)
