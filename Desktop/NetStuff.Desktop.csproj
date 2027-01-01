@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
     <RootNamespace>NetStuff.Desktop</RootNamespace>
     <AssemblyName>NetStuff</AssemblyName>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <!-- Vorab kompilieren: startet rund 40 % schneller, die App wird dafür rund 27 MB größer (gemessen unter Windows) -->
     <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
     <ApplicationIcon Condition="Exists('..\Assets\netstuff.ico')">..\Assets\netstuff.ico</ApplicationIcon>
