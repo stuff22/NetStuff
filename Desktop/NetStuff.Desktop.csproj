@@ -38,6 +38,7 @@
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
     <PackageReference Include="System.Speech" Version="10.0.16" />
     <Compile Include="..\Platform\Windows\WindowsSpeechRecognizer.cs" Link="Platform\Windows\WindowsSpeechRecognizer.cs" />
+    <Compile Include="..\Platform\Windows\WindowsMicrophone.cs" Link="Platform\Windows\WindowsMicrophone.cs" />
   </ItemGroup>
 
   <ItemGroup>

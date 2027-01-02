@@ -27,6 +27,7 @@ public partial class App : Application
         Directory.CreateDirectory(DataDir);
         Platforms.Windows.WindowsPlatform.Register();
         Platforms.Windows.WindowsSpeechRecognizer.TestWav = Arg("--wav");
+        Platforms.Windows.WindowsSpeechRecognizer.TestLive = args.Contains("--live");
         var langArg = Array.IndexOf(args, "--lang") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         Infrastructure.LUi.Init(langArg ?? Infrastructure.AppSettings.Current.EffectiveLanguage);
         Headless = args.Contains("--selftest") || args.Contains("--snapshot");

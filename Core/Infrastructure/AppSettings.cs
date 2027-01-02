@@ -54,6 +54,10 @@ public class AppSettings
     /// <summary>Windows: Fenster schließen lässt eine laufende Überwachung im Infobereich weiterlaufen.</summary>
     public bool MonitorTray { get; set; }
 
+    /// <summary>Windows-Sprachsteuerung: Kennung des gewählten Mikrofons (leer = Windows-Standard) und sein Name für Hinweise.</summary>
+    public string SpeechMicrophone { get; set; } = "";
+    public string SpeechMicrophoneName { get; set; } = "";
+
     /// <summary>Net-Stuff-Ordner im Cloud-Laufwerk. null = noch nicht entschieden (automatisch suchen), "" = nur auf diesem Gerät.</summary>
     public string CloudFolder { get; set; }
     /// <summary>Anzeigename des Cloud-Laufwerks („OneDrive (Firma)“, „iCloud Drive“ …).</summary>

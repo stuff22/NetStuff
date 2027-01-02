@@ -38,6 +38,8 @@ public static class Changelog
                 "Im Netzwerkscanner unter „UniFi-Anmeldung“ mit einem API-Schlüssel oder einem lokalen Konto anmelden: Der Scan übernimmt dann Gerätenamen, MAC-Adressen und Modelle aus Ihrer UniFi-Konsole. Net-Stuff liest nur. Die Anmeldung liegt verschlüsselt in Ihrem Windows-Konto und wird nur an genau diese Konsole gesendet.", On.Windows),
             new ChangeEntry("Sprachsteuerung (Strg+Umschalt+K)",
                 "Mikrofonknopf drücken und sagen, was Sie wollen: „ping Fritzbox“, „Netzwerk scannen“, „Zertifikat it-stuff punkt at“ oder eine IP-Adresse wie „zehn punkt null punkt null punkt eins“. Net-Stuff kennt Ihre Favoriten, SSH-Hosts, überwachten Geräte und zuletzt verwendeten Adressen. Der Befehl erscheint zuerst im Eingabefeld und startet erst mit Enter. Die Erkennung läuft vollständig auf Ihrem PC.", On.Windows),
+            new ChangeEntry("Sprachsteuerung: Mikrofon wählen",
+                "Unter Einstellungen → Sprachsteuerung legen Sie fest, welches Mikrofon Net-Stuff verwendet – unabhängig vom Windows-Standard. „Mikrofon testen“ zeigt den Pegel, damit Sie sofort sehen, ob Ton ankommt.", On.Windows),
             new ChangeEntry("Sprachsteuerung",
                 "In der Befehlszeile auf das Mikrofon tippen und sagen, was Sie wollen: „ping Fritzbox“, „Netzwerk scannen“ oder „Zertifikat it-stuff punkt at“. Der Befehl erscheint zuerst im Eingabefeld und startet erst, wenn Sie den Vorschlag antippen. Die Erkennung läuft vollständig auf Ihrem Gerät.", On.Ios)),
 

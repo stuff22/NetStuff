@@ -1,7 +1,9 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Speech.AudioFormat;
 using System.Speech.Recognition;
 using System.Speech.Recognition.SrgsGrammar;
+using NetStuff.Infrastructure;
 using NetStuff.Services;
 
 namespace NetStuff.Platforms.Windows;
@@ -15,6 +17,8 @@ public sealed class WindowsSpeechRecognizer : ISpeechRecognizer
 {
     /// <summary>Test: WAV-Datei statt Mikrofon (--wav datei.wav).</summary>
     public static string TestWav { get; set; }
+    /// <summary>Test: die WAV-Datei (16 kHz, 16 Bit, mono) in Echtzeit wie ein gewähltes Mikrofon einspielen (--wav datei.wav --live).</summary>
+    public static bool TestLive { get; set; }
 
     public Task<string> ListenAsync(SpeechVocabulary vocabulary, Action<string> partial, CancellationToken ct) =>
         Task.Run(() => ListenCoreAsync(vocabulary, partial, ct), ct);
@@ -22,9 +26,15 @@ public sealed class WindowsSpeechRecognizer : ISpeechRecognizer
     private static async Task<string> ListenCoreAsync(SpeechVocabulary vocabulary, Action<string> partial, CancellationToken ct)
     {
         using var engine = Create(vocabulary, false);
+        var settings = AppSettings.Current;
+        // Gewähltes Mikrofon: selbst aufnehmen und übergeben – die Erkennung selbst kennt nur das Standardmikrofon.
+        // Wird vor der Erkennung freigegeben (using in umgekehrter Reihenfolge), damit sie nicht auf Ton wartet.
+        using var mic = TestWav == null && !string.IsNullOrEmpty(settings.SpeechMicrophone) ? new WindowsMicrophone(settings.SpeechMicrophone, settings.SpeechMicrophoneName) : null;
+        using var live = mic?.Stream ?? (TestWav != null && TestLive ? PlayLive(TestWav) : null);
         try
         {
-            if (TestWav != null) engine.SetInputToWaveFile(TestWav);
+            if (live != null) engine.SetInputToAudioStream(live, new SpeechAudioFormatInfo(LiveAudioStream.SampleRate, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+            else if (TestWav != null) engine.SetInputToWaveFile(TestWav);
             else engine.SetInputToDefaultAudioDevice();
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException or UnauthorizedAccessException)
@@ -55,9 +65,34 @@ public sealed class WindowsSpeechRecognizer : ISpeechRecognizer
         if (end.Result != null) return end.Result.Text;
         if (IsUsable(rejected, vocabulary)) return rejected.Text;
         if (rejected?.Audio is { } audio) return SecondPass(vocabulary, audio, ct);
+        if (mic != null)
+        {
+            if (!mic.Stream.HasSignal)
+                throw new SpeechException(L.F("Vom Mikrofon „{0}“ kommt kein Ton. Bitte prüfen, ob es stumm geschaltet ist, oder unter Einstellungen → Sprachsteuerung ein anderes wählen.", settings.SpeechMicrophoneName));
+            return "";
+        }
         if (!signal && TestWav == null)
-            throw new SpeechException("Vom Mikrofon kommt kein Ton. Bitte prüfen, ob es stumm geschaltet ist und der Zugriff für Desktop-Apps erlaubt ist.");
+            throw new SpeechException("Vom Windows-Standardmikrofon kommt kein Ton. Bitte prüfen, ob es stumm geschaltet ist, oder unter Einstellungen → Sprachsteuerung ein anderes Mikrofon wählen.");
         return "";
+    }
+
+    private static LiveAudioStream PlayLive(string wav)
+    {
+        var stream = new LiveAudioStream();
+        var pcm = File.ReadAllBytes(wav).AsSpan(44).ToArray();
+        _ = Task.Run(async () =>
+        {
+            const int block = LiveAudioStream.SampleRate * 2 / 20;
+            for (int i = 0; i < 400; i++)   // danach Stille, wie ein echtes Mikrofon
+            {
+                var b = new byte[block];
+                if (i * block < pcm.Length) pcm.AsSpan(i * block, Math.Min(block, pcm.Length - i * block)).CopyTo(b);
+                stream.Feed(b);
+                await Task.Delay(50);
+            }
+            stream.End();
+        });
+        return stream;
     }
 
     private static string SecondPass(SpeechVocabulary vocabulary, RecognizedAudio audio, CancellationToken ct)

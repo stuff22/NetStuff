@@ -37,6 +37,21 @@
                     </StackPanel>
                 </Border>
 
+                <Border x:Name="SpeechCard" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Sprachsteuerung" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Mikrofon" Style="{StaticResource Label}" />
+                        <WrapPanel>
+                            <ComboBox x:Name="MicBox" Width="420" Margin="0,0,8,8" DisplayMemberPath="Name" SelectionChanged="Mic_Changed" DropDownOpened="MicBox_Opened" />
+                            <ui:Button x:Name="MicTestButton" Content="Mikrofon testen" Click="MicTest_Click" Height="34" MinWidth="150" Margin="0,0,8,8" />
+                        </WrapPanel>
+                        <ProgressBar x:Name="MicLevel" Height="6" Width="420" HorizontalAlignment="Left" Maximum="100" Margin="0,2,0,6" Visibility="Collapsed" AutomationProperties.Name="Pegel" />
+                        <TextBlock x:Name="MicText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,6" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                   Text="Befehle sprechen: Mikrofonknopf oben rechts oder Strg+Umschalt+K. Zugehört wird nur nach dem Drücken, die Erkennung läuft auf diesem PC, und der Ton wird nicht gespeichert." />
+                    </StackPanel>
+                </Border>
+
                 <!-- Geräteübergreifend: gemeinsame Daten im Cloud-Laufwerk -->
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
